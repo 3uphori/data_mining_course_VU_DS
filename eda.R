@@ -304,6 +304,17 @@ print(plot_share_by_revenue(
   "Purchase Rate by Season and Holiday Period"
 ))
 
+print(plot_by_revenue(
+  dt, CategoriesVisited,
+  geom_bar(), "Number of Page Categories Visited"
+))
+
+print(plot_by_revenue(
+  dt, CategoriesVisited,
+  geom_bar(position = "fill"),
+  "Purchase Rate by Number of Page Categories Visited"
+))
+
 # Session totals in their original units.
 print(plot_by_revenue(
   dt, total_col_vec,

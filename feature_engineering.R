@@ -10,8 +10,6 @@ dt[, Season := factor(
 
 dt[, IsHolidaySeason := as.integer(month_index %in% c(11, 12))]
 dt[is.na(month_index), IsHolidaySeason := NA_integer_]
-dt[, MonthSin := sin(2 * pi * (month_index - 1) / 12)]
-dt[, MonthCos := cos(2 * pi * (month_index - 1) / 12)]
 
 # Total Pages and Duration -------------------------
 
@@ -21,6 +19,10 @@ duration_cols <- c("Administrative_Duration", "Informational_Duration",
 
 dt[, TotalPages := rowSums(.SD), .SDcols = count_cols]
 dt[, TotalPageDuration := rowSums(.SD), .SDcols = duration_cols]
+
+# Number of Page Categories Visited --------------
+
+dt[, CategoriesVisit := rowSums(.SD > 0), .SDcols = count_cols]
 
 # Page Category Shares ----------------------------
 
