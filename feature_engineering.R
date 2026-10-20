@@ -22,7 +22,7 @@ dt[, TotalPageDuration := rowSums(.SD), .SDcols = duration_cols]
 
 # Number of Page Categories Visited --------------
 
-dt[, CategoriesVisit := rowSums(.SD > 0), .SDcols = count_cols]
+dt[, CategoriesVisited := rowSums(.SD > 0), .SDcols = count_cols]
 
 # Page Category Shares ----------------------------
 
