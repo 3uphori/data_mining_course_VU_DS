@@ -1,4 +1,4 @@
-# Library Loading -------------------------------
+  # Library Loading -------------------------------
 library(data.table)  # data manipulation
 library(ggplot2)     # plotting
 library(scales)      # axis / label formatting
@@ -42,11 +42,13 @@ dt <- copy(original_data_copy)
 # Data Cleaning ---------------------------------
 source("data_cleaning.R")
 
+# Feature Engineering --------------------------
+source("feature_engineering.R")
+
 # Exploratory Data Analysis ---------------------
 source("eda.R")
 
 # Model Building --------------------------------
-source("model_build.R")
 
 # Results Comparison ----------------------------
 
