@@ -1,13 +1,27 @@
-# Distributions with Revenue = TRUE above Revenue = FALSE.
+# Stacks all sessions as Group = Overall above the Revenue = TRUE and
+# Revenue = FALSE subsets, so each session appears twice.
+stack_overall <- function(dt, cols) {
+  sub <- dt[, c(cols, "Revenue"), with = FALSE]
+  out <- rbind(sub, sub)
+  out[, Group := factor(c(rep("Overall", nrow(sub)), as.character(sub$Revenue)),
+                        levels = c("Overall", "TRUE", "FALSE"))]
+  out[]
+}
+
+# Distributions of all sessions above Revenue = TRUE above Revenue = FALSE.
 plot_by_revenue <- function(dt, cols, geom, title) {
+  dt <- stack_overall(dt, cols)
   plots <- lapply(cols, function(col) {
-    ggplot(dt, aes(x = .data[[col]], fill = Revenue)) +
+    ggplot(dt, aes(x = .data[[col]], fill = Group)) +
       geom +
       facet_grid(
-        rows = vars(Revenue = factor(Revenue, levels = c(TRUE, FALSE))),
-        scales = "free_y", labeller = label_both
+        rows = vars(Group), scales = "free_y",
+        labeller = as_labeller(c(Overall = "Overall",
+                                 "TRUE" = "Revenue: TRUE",
+                                 "FALSE" = "Revenue: FALSE"))
       ) +
-      scale_fill_manual(values = c("TRUE" = par.col.cat[1],
+      scale_fill_manual(values = c(Overall = par.col.cat[3],
+                                   "TRUE" = par.col.cat[1],
                                    "FALSE" = par.col.cat[2])) +
       theme_minimal() +
       theme(legend.position = "none") +
@@ -36,15 +50,19 @@ plot_share_by_revenue <- function(dt, cols, geom, title) {
 
 # Normal Q-Q plots in the same layout as plot_by_revenue.
 plot_qq_by_revenue <- function(dt, cols, title) {
+  dt <- stack_overall(dt, cols)
   plots <- lapply(cols, function(col) {
-    ggplot(dt, aes(sample = .data[[col]], colour = Revenue)) +
+    ggplot(dt, aes(sample = .data[[col]], colour = Group)) +
       stat_qq(size = 0.6, na.rm = TRUE) +
       stat_qq_line(colour = "grey30", linetype = "dashed", na.rm = TRUE) +
       facet_grid(
-        rows = vars(Revenue = factor(Revenue, levels = c(TRUE, FALSE))),
-        scales = "free_y", labeller = label_both
+        rows = vars(Group), scales = "free_y",
+        labeller = as_labeller(c(Overall = "Overall",
+                                 "TRUE" = "Revenue: TRUE",
+                                 "FALSE" = "Revenue: FALSE"))
       ) +
-      scale_colour_manual(values = c("TRUE" = par.col.cat[1],
+      scale_colour_manual(values = c(Overall = par.col.cat[3],
+                                     "TRUE" = par.col.cat[1],
                                      "FALSE" = par.col.cat[2])) +
       theme_minimal() +
       theme(legend.position = "none", plot.title = element_text(size = 10)) +
@@ -101,7 +119,6 @@ describe_num <- function(dt) {
 describe_cat <- function(dt) {
   data.table(
     variable = factor(names(dt), levels = names(dt)),
-    n_levels = sapply(dt, uniqueN),
     mode = sapply(dt, function(x) names(which.max(table(x)))),
     mode_pct = sapply(dt, function(x) round(100 * max(prop.table(table(x))), 1))
   )
