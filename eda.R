@@ -21,12 +21,14 @@ avg_col_vec <- c(
   "ProductRelated_AvgDuration", "AvgDurationPerPage"
 )
 season_col_vec <- c("Season", "IsHolidaySeason")
+indicator_col_vec <- c("HasAdministrative", "HasInformational", "HasPageValues")
 total_log_col_vec <- paste0(total_col_vec, "_Log1p")
 
 num_stats <- describe_num(dt[, ..num_cols])
 print(num_stats[, lapply(.SD, round, 3), by = variable])
 cat_stats <- describe_cat(dt[, ..cat_cols])
 print(cat_stats)
+cat("Sessions:", nrow(dt), " purchase rate:", mean(dt$Revenue), "\n")
 
 # Descriptive Statistics by Revenue ----------------
 
@@ -37,6 +39,24 @@ cat_stats_rev <- dt[, describe_cat(.SD), by = Revenue,
                     .SDcols = setdiff(cat_cols, "Revenue")]
 setcolorder(cat_stats_rev, "variable")
 print(cat_stats_rev[order(variable, -Revenue)])
+
+# Level counts and Wilson intervals make sparse purchase rates interpretable.
+rate_cols <- c(vis_col_vec, tec_col_vec, season_col_vec,
+               indicator_col_vec, "CategoriesVisited")
+level_rates <- rbindlist(lapply(rate_cols, function(col) {
+  result <- dt[, .(n = .N, purchases = sum(Revenue)),
+               by = .(level = as.character(get(col)))]
+  result[, variable := col]
+  result
+}))
+level_rates[, `:=`(rate = purchases / n,
+                   lower = (purchases / n + 1.96^2 / (2 * n) -
+                            1.96 * sqrt((purchases / n) * (1 - purchases / n) / n +
+                                        1.96^2 / (4 * n^2))) / (1 + 1.96^2 / n),
+                   upper = (purchases / n + 1.96^2 / (2 * n) +
+                            1.96 * sqrt((purchases / n) * (1 - purchases / n) / n +
+                                        1.96^2 / (4 * n^2))) / (1 + 1.96^2 / n))]
+print(level_rates[order(variable, level)])
 
 # Rare Category Levels -----------------------------
 
@@ -69,8 +89,7 @@ print(wrap_plots(lapply(fct_cols, function(col) {
   plot_annotation(title = paste0("Category Level Shares (rare below ",
                                  percent(par.rare), ")")))
 
-# Retains the original full-data binning for EDA and subsequent scripts.
-# For held-out evaluation, learn the grouping on training data only.
+# Bin rare factor levels into Other in dt.
 dt[, (fct_cols) := lapply(.SD, bin_rare, threshold = par.rare),
    .SDcols = fct_cols]
 print(data.table(
@@ -304,13 +323,18 @@ print(plot_share_by_revenue(
   "Purchase Rate by Season and Holiday Period"
 ))
 
-print(plot_by_revenue(
-  dt, CategoriesVisited,
-  geom_bar(), "Number of Page Categories Visited"
+print(plot_share_by_revenue(
+  dt, indicator_col_vec, geom_bar(position = "fill"),
+  "Purchase Rate by Engineered Indicators"
 ))
 
 print(plot_by_revenue(
-  dt, CategoriesVisited,
+  dt, "CategoriesVisited",
+  geom_bar(), "Number of Page Categories Visited"
+))
+
+print(plot_share_by_revenue(
+  dt, "CategoriesVisited",
   geom_bar(position = "fill"),
   "Purchase Rate by Number of Page Categories Visited"
 ))
@@ -370,8 +394,7 @@ print(plot_share_by_revenue(
   "Purchase Rate by Average Duration per Page"
 ))
 
-# MonthSin and MonthCos remain in summaries and matrices.
-# The existing Month plots provide an interpretable view of seasonality.
+# Month and its derived indicators are included in summaries and plots above.
 
 # Pairwise Plots -----------------------------------
 
