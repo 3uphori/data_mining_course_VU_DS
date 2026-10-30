@@ -401,9 +401,9 @@ print(plot_share_by_revenue(
 # Exclude appended log versions from matrices to avoid repeating the same
 # transformed features. Numeric summaries above still include all features.
 pair_cols <- setdiff(num_cols, grep("_Log1p$", names(dt), value = TRUE))
-print(plot_pairs(dt, pair_cols, "Pairwise Plots"))
-print(plot_pairs(dt_log, pair_cols, "Pairwise Plots, selected columns log(1 + x)"))
-print(plot_pairs(dt_nz, pair_cols, "Pairwise Plots, selected columns non-zero and log(1 + x)"))
+#print(plot_pairs(dt, pair_cols, "Pairwise Plots"))
+#print(plot_pairs(dt_log, pair_cols, "Pairwise Plots, selected columns log(1 + x)"))
+#print(plot_pairs(dt_nz, pair_cols, "Pairwise Plots, selected columns non-zero and log(1 + x)"))
 
 # Correlation Matrix -------------------------------
 
