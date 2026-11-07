@@ -123,3 +123,108 @@ describe_cat <- function(dt) {
     mode_pct = sapply(dt, function(x) round(100 * max(prop.table(table(x))), 1))
   )
 }
+
+# Modeling Helpers ---------------------------------
+
+# Merge levels rare in train into Other, in train and test (by reference).
+bin_rare_split <- function(train, test, cols, threshold) {
+  for (col in cols) {
+    original <- levels(train[[col]])
+    rare <- names(which(prop.table(table(train[[col]])) < threshold))
+    if (length(setdiff(rare, "Other")) == 0L) next
+    cat(col, "merged into Other:", paste(rare, collapse = ", "), "\n")
+    recode <- function(x) {
+      x <- as.character(x)
+      x[x %in% rare] <- "Other"
+      x
+    }
+    train_x <- recode(train[[col]])
+    test_x <- recode(test[[col]])
+    kept <- original[!original %in% setdiff(rare, "Other")]
+    if (any(train_x == "Other") && !"Other" %in% kept) kept <- c(kept, "Other")
+    train[, (col) := factor(train_x, levels = kept)]
+    test[, (col) := factor(test_x, levels = kept)]
+  }
+  invisible(NULL)
+}
+
+# Area under the precision-recall curve.
+average_precision <- function(y, p) {
+  y <- y[order(p, decreasing = TRUE)]
+  sum((cumsum(y) / seq_along(y))[y]) / sum(y)
+}
+
+# Metrics, ROC and confusion matrix for predicted probabilities.
+evaluate <- function(y, prob, label, threshold = 0.5) {
+  pred <- prob >= threshold
+  tp <- sum(pred & y)
+  precision <- if (sum(pred) > 0) tp / sum(pred) else NA_real_
+  recall <- tp / sum(y)
+  roc_obj <- pROC::roc(y, prob, levels = c(FALSE, TRUE), direction = "<",
+                       quiet = TRUE)
+
+  list(
+    label = label, prob = prob, roc = roc_obj,
+    cm = table(Predicted = pred, Actual = y),
+    metrics = data.table(
+      model = label,
+      roc_auc = as.numeric(pROC::auc(roc_obj)),
+      pr_auc = average_precision(y, prob),
+      precision = precision, recall = recall,
+      f1 = 2 * precision * recall / (precision + recall),
+      accuracy = mean(pred == y)
+    )
+  )
+}
+
+# One row of metrics per run, rounded.
+results_table <- function(runs) {
+  out <- rbindlist(lapply(runs, `[[`, "metrics"))
+  num_cols <- names(out)[sapply(out, is.numeric)]
+  out[, (num_cols) := lapply(.SD, round, 4), .SDcols = num_cols]
+  out[]
+}
+
+# Paired DeLong test for the AUC difference of two runs on the same test set.
+delong_test <- function(run_a, run_b) {
+  p <- pROC::roc.test(run_a$roc, run_b$roc, method = "delong",
+                      paired = TRUE)$p.value
+  cat(paste0("DeLong, ", run_a$label, " vs ", run_b$label, ": p = ",
+             signif(p, 3)), "\n")
+  invisible(p)
+}
+
+# ROC curves of several runs in one plot.
+plot_roc <- function(runs, title) {
+  roc_dt <- rbindlist(lapply(runs, function(r) data.table(
+    model = r$label,
+    fpr = 1 - r$roc$specificities,
+    tpr = r$roc$sensitivities
+  )))
+  roc_dt[, model := factor(model, levels = names(runs))]
+  ggplot(roc_dt, aes(x = fpr, y = tpr, colour = model)) +
+    geom_line(linewidth = 0.8) +
+    geom_abline(slope = 1, intercept = 0, linetype = "dashed", colour = "grey40") +
+    scale_colour_manual(values = setNames(par.col.cat[seq_along(runs)], names(runs))) +
+    coord_equal() +
+    labs(title = title, x = "False positive rate", y = "True positive rate",
+         colour = NULL) +
+    theme_minimal()
+}
+
+# Confusion matrices of several runs, one panel each.
+plot_cm <- function(runs, title) {
+  cm_long <- rbindlist(lapply(runs, function(r) {
+    out <- as.data.table(r$cm)
+    out[, model := r$label]
+    out
+  }))
+  cm_long[, model := factor(model, levels = names(runs))]
+  ggplot(cm_long, aes(x = Actual, y = Predicted, fill = N)) +
+    geom_tile(colour = "white") +
+    geom_text(aes(label = N), colour = "grey20", size = 5) +
+    scale_fill_gradient(low = par.col.grad["mid"], high = par.col.cat[1]) +
+    facet_wrap(~ model) +
+    labs(title = title, x = "Actual purchase", y = "Predicted purchase") +
+    theme_minimal()
+}

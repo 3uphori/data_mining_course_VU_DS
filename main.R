@@ -49,7 +49,14 @@ source("feature_engineering.R")
 source("eda.R")
 
 # Model Building --------------------------------
+source("baseline_model.R")
+source("baseline_eng_model.R")
 
 # Results Comparison ----------------------------
+runs <- list(Original = baseline_run, Engineered = eng_run)
+print(results_table(runs))
+delong_test(runs$Original, runs$Engineered)
+print(plot_roc(runs, "Logistic regression, test ROC curves"))
+print(plot_cm(runs, "Confusion matrices (test, threshold = 0.5)"))
 
 
