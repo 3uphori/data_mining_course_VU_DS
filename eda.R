@@ -72,7 +72,7 @@ print(lvl_stats[rare == TRUE][order(variable, -n),
                               .(variable, level, n,
                                 share_pct = round(100 * share, 2), rev_pct)])
 
-print(wrap_plots(lapply(fct_cols, function(col) {
+save_plot(wrap_plots(lapply(fct_cols, function(col) {
   lvl <- lvl_stats[variable == col][order(-share)]
   ggplot(lvl, aes(x = factor(level, levels = level), y = share,
                   colour = factor(rare, levels = c(FALSE, TRUE)))) +
@@ -102,85 +102,85 @@ print(data.table(
 
 # Purchase Rate by Category Level ------------------
 
-print(plot_share_by_revenue(
+save_plot(plot_share_by_revenue(
   dt, vis_col_vec, geom_bar(position = "fill"),
   "Purchase Rate by Visit Characteristics"
 ) & theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1)))
-print(plot_share_by_revenue(
+save_plot(plot_share_by_revenue(
   dt, tec_col_vec, geom_bar(position = "fill"),
   "Purchase Rate by Technical Variables"
 ))
 
 # Distributions by Revenue -------------------------
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt, int_col_vec,
   geom_histogram(bins = 30), "Number of Pages Visited"
 ))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt, dur_col_vec,
   geom_histogram(bins = 30), "Time Spent on Pages"
 ))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt, int_col_vec_pct,
   geom_histogram(bins = 30), "Share of Pages Visited per Category"
 ))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt, dur_col_vec_pct,
   geom_histogram(bins = 30), "Share of Time Spent per Category"
 ))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt, goo_col_vec,
   geom_histogram(bins = 30), "Google Analytics Metrics"
 ))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt, vis_col_vec, geom_bar(), "Visit Characteristics"
 ) & theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1)))
-print(plot_by_revenue(dt, tec_col_vec, geom_bar(), "Technical Variables"))
+save_plot(plot_by_revenue(dt, tec_col_vec, geom_bar(), "Technical Variables"))
 
 # Boxplots by Revenue ------------------------------
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt, int_col_vec,
   geom_boxplot(), "Number of Pages Visited"
 ) & theme(axis.title.y = element_blank(), axis.text.y = element_blank()))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt, dur_col_vec,
   geom_boxplot(), "Time Spent on Pages"
 ) & theme(axis.title.y = element_blank(), axis.text.y = element_blank()))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt, int_col_vec_pct,
   geom_boxplot(), "Share of Pages Visited per Category"
 ) & theme(axis.title.y = element_blank(), axis.text.y = element_blank()))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt, dur_col_vec_pct,
   geom_boxplot(), "Share of Time Spent per Category"
 ) & theme(axis.title.y = element_blank(), axis.text.y = element_blank()))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt, goo_col_vec,
   geom_boxplot(), "Google Analytics Metrics"
 ) & theme(axis.title.y = element_blank(), axis.text.y = element_blank()))
 
 # Q-Q Plots by Revenue -----------------------------
 
-print(plot_qq_by_revenue(
+save_plot(plot_qq_by_revenue(
   dt, int_col_vec, "Q-Q Plots of Number of Pages Visited"
 ))
 
-print(plot_qq_by_revenue(
+save_plot(plot_qq_by_revenue(
   dt, dur_col_vec, "Q-Q Plots of Time Spent on Pages"
 ))
 
-print(plot_qq_by_revenue(
+save_plot(plot_qq_by_revenue(
   dt, goo_col_vec, "Q-Q Plots of Google Analytics Metrics"
 ))
 
@@ -194,60 +194,60 @@ log_cols <- c("Administrative", "Informational", "ProductRelated",
 dt_log <- copy(dt)
 dt_log[, (log_cols) := lapply(.SD, log1p), .SDcols = log_cols]
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt_log, int_col_vec,
   geom_histogram(bins = 30), "Number of Pages Visited, log(1 + x)"
 ))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt_log, dur_col_vec,
   geom_histogram(bins = 30), "Time Spent on Pages, log(1 + x)"
 ))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt_log, "PageValues",
   geom_histogram(bins = 30), "Page Values, log(1 + x)"
 ))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt_log, int_col_vec,
   geom_boxplot(), "Number of Pages Visited, log(1 + x)"
 ) & theme(axis.title.y = element_blank(), axis.text.y = element_blank()))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt_log, dur_col_vec,
   geom_boxplot(), "Time Spent on Pages, log(1 + x)"
 ) & theme(axis.title.y = element_blank(), axis.text.y = element_blank()))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt_log, "PageValues",
   geom_boxplot(), "Page Values, log(1 + x)"
 ) & theme(axis.title.y = element_blank(), axis.text.y = element_blank()))
 
-print(plot_qq_by_revenue(
+save_plot(plot_qq_by_revenue(
   dt_log, int_col_vec, "Q-Q Plots of Number of Pages Visited, log(1 + x)"
 ))
 
-print(plot_qq_by_revenue(
+save_plot(plot_qq_by_revenue(
   dt_log, dur_col_vec, "Q-Q Plots of Time Spent on Pages, log(1 + x)"
 ))
 
-print(plot_qq_by_revenue(
+save_plot(plot_qq_by_revenue(
   dt_log, "PageValues", "Q-Q Plots of Page Values, log(1 + x)"
 ))
 
 # Purchase rates within bins; rates in sparse tail bins are noisy.
-print(plot_share_by_revenue(
+save_plot(plot_share_by_revenue(
   dt_log, int_col_vec,
   geom_histogram(bins = 20, position = "fill", na.rm = TRUE),
   "Purchase Rate by Number of Pages Visited, log(1 + x)"
 ))
-print(plot_share_by_revenue(
+save_plot(plot_share_by_revenue(
   dt_log, dur_col_vec,
   geom_histogram(bins = 20, position = "fill", na.rm = TRUE),
   "Purchase Rate by Time Spent on Pages, log(1 + x)"
 ))
-print(plot_share_by_revenue(
+save_plot(plot_share_by_revenue(
   dt_log, goo_col_vec,
   geom_histogram(bins = 20, position = "fill", na.rm = TRUE),
   "Purchase Rate by Google Analytics Metrics, PageValues as log(1 + x)"
@@ -267,86 +267,86 @@ print(dcast(
   variable ~ Revenue
 ))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt_nz, int_col_vec,
   geom_histogram(bins = 30, na.rm = TRUE), "Number of Pages Visited, non-zero, log(1 + x)"
 ))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt_nz, dur_col_vec,
   geom_histogram(bins = 30, na.rm = TRUE), "Time Spent on Pages, non-zero, log(1 + x)"
 ))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt_nz, "PageValues",
   geom_histogram(bins = 30, na.rm = TRUE), "Page Values, non-zero, log(1 + x)"
 ))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt_nz, int_col_vec,
   geom_boxplot(na.rm = TRUE), "Number of Pages Visited, non-zero, log(1 + x)"
 ) & theme(axis.title.y = element_blank(), axis.text.y = element_blank()))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt_nz, dur_col_vec,
   geom_boxplot(na.rm = TRUE), "Time Spent on Pages, non-zero, log(1 + x)"
 ) & theme(axis.title.y = element_blank(), axis.text.y = element_blank()))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt_nz, "PageValues",
   geom_boxplot(na.rm = TRUE), "Page Values, non-zero, log(1 + x)"
 ) & theme(axis.title.y = element_blank(), axis.text.y = element_blank()))
 
-print(plot_qq_by_revenue(
+save_plot(plot_qq_by_revenue(
   dt_nz, int_col_vec, "Q-Q Plots of Number of Pages Visited, non-zero, log(1 + x)"
 ))
 
-print(plot_qq_by_revenue(
+save_plot(plot_qq_by_revenue(
   dt_nz, dur_col_vec, "Q-Q Plots of Time Spent on Pages, non-zero, log(1 + x)"
 ))
 
-print(plot_qq_by_revenue(
+save_plot(plot_qq_by_revenue(
   dt_nz, "PageValues", "Q-Q Plots of Page Values, non-zero, log(1 + x)"
 ))
 
 # Engineered Features by Revenue -------------------
 
 # Frequencies and purchase rates by season and holiday-period flag.
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt, season_col_vec,
   geom_bar(), "Season and Holiday Period"
 ))
 
-print(plot_share_by_revenue(
+save_plot(plot_share_by_revenue(
   dt, season_col_vec,
   geom_bar(position = "fill"),
   "Purchase Rate by Season and Holiday Period"
 ))
 
-print(plot_share_by_revenue(
+save_plot(plot_share_by_revenue(
   dt, indicator_col_vec, geom_bar(position = "fill"),
   "Purchase Rate by Engineered Indicators"
 ))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt, "CategoriesVisited",
   geom_bar(), "Number of Page Categories Visited"
 ))
 
-print(plot_share_by_revenue(
+save_plot(plot_share_by_revenue(
   dt, "CategoriesVisited",
   geom_bar(position = "fill"),
   "Purchase Rate by Number of Page Categories Visited"
 ))
 
 # Session totals in their original units.
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt, total_col_vec,
   geom_histogram(bins = 30, na.rm = TRUE),
   "Total Pages and Total Duration"
 ))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt, total_col_vec,
   geom_boxplot(na.rm = TRUE),
   "Total Pages and Total Duration"
@@ -354,20 +354,20 @@ print(plot_by_revenue(
           axis.text.y = element_blank()))
 
 # Use the log features already created by feature_engineering.R.
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt, total_log_col_vec,
   geom_histogram(bins = 30, na.rm = TRUE),
   "Total Pages and Total Duration, log(1 + x)"
 ))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt, total_log_col_vec,
   geom_boxplot(na.rm = TRUE),
   "Total Pages and Total Duration, log(1 + x)"
 ) & theme(axis.title.y = element_blank(),
           axis.text.y = element_blank()))
 
-print(plot_share_by_revenue(
+save_plot(plot_share_by_revenue(
   dt, total_log_col_vec,
   geom_histogram(bins = 20, position = "fill", na.rm = TRUE),
   "Purchase Rate by Session Totals, log(1 + x)"
@@ -375,20 +375,20 @@ print(plot_share_by_revenue(
 
 # Undefined averages are omitted separately for each variable.
 # Zero durations remain included when the corresponding page count is positive.
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt, avg_col_vec,
   geom_histogram(bins = 30, na.rm = TRUE),
   "Average Duration per Page"
 ))
 
-print(plot_by_revenue(
+save_plot(plot_by_revenue(
   dt, avg_col_vec,
   geom_boxplot(na.rm = TRUE),
   "Average Duration per Page"
 ) & theme(axis.title.y = element_blank(),
           axis.text.y = element_blank()))
 
-print(plot_share_by_revenue(
+save_plot(plot_share_by_revenue(
   dt, avg_col_vec,
   geom_histogram(bins = 20, position = "fill", na.rm = TRUE),
   "Purchase Rate by Average Duration per Page"
@@ -401,9 +401,9 @@ print(plot_share_by_revenue(
 # Exclude appended log versions from matrices to avoid repeating the same
 # transformed features. Numeric summaries above still include all features.
 pair_cols <- setdiff(num_cols, grep("_Log1p$", names(dt), value = TRUE))
-#print(plot_pairs(dt, pair_cols, "Pairwise Plots"))
-#print(plot_pairs(dt_log, pair_cols, "Pairwise Plots, selected columns log(1 + x)"))
-#print(plot_pairs(dt_nz, pair_cols, "Pairwise Plots, selected columns non-zero and log(1 + x)"))
+#save_plot(plot_pairs(dt, pair_cols, "Pairwise Plots"))
+#save_plot(plot_pairs(dt_log, pair_cols, "Pairwise Plots, selected columns log(1 + x)"))
+#save_plot(plot_pairs(dt_nz, pair_cols, "Pairwise Plots, selected columns non-zero and log(1 + x)"))
 
 # Correlation Matrix -------------------------------
 
@@ -422,7 +422,7 @@ cor_long <- rbind(
                                panel = paste0("High Correlations (|r| > ",
                                               par.cor, ")"))]
 )
-print(ggplot(cor_long, aes(x = var2, y = var1, fill = r)) +
+save_plot(ggplot(cor_long, aes(x = var2, y = var1, fill = r)) +
         geom_tile(color = "white") +
         geom_text(aes(label = sprintf("%.2f", r)), size = 3) +
         scale_fill_gradientn(colours = par.col.grad, limits = c(-1, 1)) +
@@ -448,7 +448,7 @@ vif_long <- rbind(
   vif_long[vif > par.vif, .(var1, var2, vif,
                             panel = paste0("High VIF (VIF > ", par.vif, ")"))]
 )
-print(ggplot(vif_long, aes(x = var2, y = var1, fill = vif)) +
+save_plot(ggplot(vif_long, aes(x = var2, y = var1, fill = vif)) +
         geom_tile(color = "white") +
         geom_text(aes(label = sprintf("%.2f", vif)), size = 3) +
         scale_fill_gradient(low = par.col.grad[["mid"]],

@@ -228,3 +228,25 @@ plot_cm <- function(runs, title) {
     labs(title = title, x = "Actual purchase", y = "Predicted purchase") +
     theme_minimal()
 }
+
+# Plot Saving --------------------------------------
+
+plot_counter <- new.env()
+plot_counter$n <- 0L
+
+# Prints a plot and saves it to dir.plots as a PNG named after its title.
+save_plot <- function(p, name = NULL, width = 12, height = 7) {
+  print(p)
+  if (is.null(name)) {
+    name <- tryCatch(
+      if (inherits(p, "patchwork")) p$patches$annotation$title else p$labels$title,
+      error = function(e) NULL
+    )
+  }
+  if (is.null(name)) name <- "plot"
+  plot_counter$n <- plot_counter$n + 1L
+  slug <- gsub("^_|_$", "", gsub("[^a-z0-9]+", "_", tolower(name)))
+  file <- file.path(dir.plots, sprintf("%02d_%s.png", plot_counter$n, slug))
+  ggsave(file, p, width = width, height = height, dpi = 150, bg = "white")
+  invisible(file)
+}

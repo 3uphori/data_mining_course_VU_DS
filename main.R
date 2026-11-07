@@ -31,6 +31,8 @@ par.col.grad <- c(
 
 dir.dt <- "online_shoppers_intention.csv"
 dir.cleaned.dt <- "data_cleaned.RData"
+dir.plots <- "graphs"
+dir.create(dir.plots, showWarnings = FALSE)
 
 # Custom Function Declaration -------------------
 source("functions.R")
@@ -56,7 +58,7 @@ source("baseline_eng_model.R")
 runs <- list(Original = baseline_run, Engineered = eng_run)
 print(results_table(runs))
 delong_test(runs$Original, runs$Engineered)
-print(plot_roc(runs, "Logistic regression, test ROC curves"))
-print(plot_cm(runs, "Confusion matrices (test, threshold = 0.5)"))
+save_plot(plot_roc(runs, "Logistic regression, test ROC curves"))
+save_plot(plot_cm(runs, "Confusion matrices (test, threshold = 0.5)"))
 
 
