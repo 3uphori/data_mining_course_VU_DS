@@ -7,10 +7,10 @@ base_cols <- c(
   "Administrative_Log1p", "Administrative_Duration_Log1p", "Informational_Log1p",
   "Informational_Duration_Log1p", "ProductRelated_Log1p",
   "ProductRelated_Duration_Log1p", "BounceRates", "ExitRates",
-  "PageValues_Log1p", "SpecialDay", "Season", "IsHolidaySeason",
+  "SpecialDay", "Season", "IsHolidaySeason",
   "OperatingSystems", "Browser",
   "Region", "TrafficType", "VisitorType", "Weekend", "HasAdministrative",
-  "HasInformational", "HasPageValues", "CategoriesVisited",
+  "HasInformational", "CategoriesVisited",
   "AvgDurationPerPage", "Revenue"
 )
 

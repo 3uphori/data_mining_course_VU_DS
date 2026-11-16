@@ -6,7 +6,7 @@ set.seed(par.yyyy)
 base_cols <- c(
   "Administrative", "Administrative_Duration", "Informational",
   "Informational_Duration", "ProductRelated", "ProductRelated_Duration",
-  "BounceRates", "ExitRates", "PageValues", "SpecialDay", "Month",
+  "BounceRates", "ExitRates", "SpecialDay", "Month",
   "OperatingSystems", "Browser", "Region", "TrafficType", "VisitorType",
   "Weekend", "Revenue"
 )
