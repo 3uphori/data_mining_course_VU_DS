@@ -148,6 +148,60 @@ bin_rare_split <- function(train, test, cols, threshold) {
   invisible(NULL)
 }
 
+# Selects cols from dt, makes Revenue a factor, applies the train row indices
+# idx and bins rare factor levels. Returns list(train, test). Reusing one idx
+# gives every column setup the same train/test rows.
+make_split <- function(dt, cols, idx) {
+  model_dt <- as.data.table(dt)[, ..cols]
+  model_dt[, Revenue := factor(Revenue, levels = c(FALSE, TRUE))]
+  # NA when no pages were visited; glm would drop those rows
+  if ("AvgDurationPerPage" %in% cols) {
+    model_dt[is.na(AvgDurationPerPage), AvgDurationPerPage := 0]
+  }
+  train <- model_dt[idx]
+  test  <- model_dt[-idx]
+  cat("Train purchase rate:", mean(train$Revenue == TRUE), "\n")
+  cat("Test  purchase rate:", mean(test$Revenue == TRUE), "\n")
+  fct_cols <- setdiff(names(train)[sapply(train, is.factor)], "Revenue")
+  bin_rare_split(train, test, fct_cols, par.rare)
+  list(train = train, test = test)
+}
+
+# Classification tree grown deep, then pruned at the cp with the lowest
+# cross-validated error. Returns the pruned tree and P(Revenue = TRUE) on test.
+fit_tree <- function(train, test, cp = 0.0005, balanced = TRUE,
+                     minbucket = 10, maxdepth = 5) {
+  # Equal class priors make the splits care about the rare purchase class.
+  # Leaf probabilities are then inflated: rank them (AUC), don't read them as
+  # real purchase rates.
+  parms <- if (balanced) list(prior = c(0.5, 0.5)) else list()
+  fit <- rpart::rpart(Revenue ~ ., data = train, method = "class",
+                      parms = parms,
+                      control = rpart::rpart.control(cp = cp, xval = 10,
+                                                     minbucket = minbucket,
+                                                     maxdepth = maxdepth))
+  # Minimum cross-validated error. The 1-SE rule collapses to the root here,
+  # since with rare purchases no tree clearly beats "always FALSE".
+  cpt <- as.data.frame(fit$cptable)
+  best_cp <- cpt$CP[which.min(cpt$xerror)]
+  fit <- rpart::prune(fit, cp = best_cp)
+  cat("Tree pruned at cp =", signif(best_cp, 3), "with",
+      sum(fit$frame$var == "<leaf>"), "leaves\n")
+  list(fit = fit,
+       prob = as.numeric(predict(fit, newdata = test, type = "prob")[, "TRUE"]))
+}
+
+# Random forest (ranger, multithreaded) with probability outputs at the natural
+# class priors. Returns the fit and P(Revenue = TRUE) on test.
+fit_rf <- function(train, test, num_trees = 100, threads = par.cores) {
+  fit <- ranger::ranger(Revenue ~ ., data = train, num.trees = num_trees,
+                        probability = TRUE, importance = "impurity",
+                        num.threads = threads, seed = par.yyyy)
+  list(fit = fit,
+       prob = as.numeric(predict(fit, data = test,
+                                 num.threads = threads)$predictions[, "TRUE"]))
+}
+
 # Area under the precision-recall curve.
 average_precision <- function(y, p) {
   y <- y[order(p, decreasing = TRUE)]
@@ -180,6 +234,7 @@ evaluate <- function(y, prob, label, threshold = 0.5) {
 # One row of metrics per run, rounded.
 results_table <- function(runs) {
   out <- rbindlist(lapply(runs, `[[`, "metrics"))
+  out[, mean_prob := vapply(runs, function(r) mean(r$prob), numeric(1))]
   num_cols <- names(out)[sapply(out, is.numeric)]
   out[, (num_cols) := lapply(.SD, round, 4), .SDcols = num_cols]
   out[]
@@ -226,6 +281,26 @@ plot_cm <- function(runs, title) {
     scale_fill_gradient(low = par.col.grad["mid"], high = par.col.cat[1]) +
     facet_wrap(~ model) +
     labs(title = title, x = "Actual purchase", y = "Predicted purchase") +
+    theme_minimal()
+}
+
+# Predicted probability distribution per run, one panel each, split by actual class.
+plot_prob_dist <- function(runs, title, threshold = 0.5) {
+  prob_dt <- rbindlist(lapply(runs, function(r) data.table(
+    model = r$label,
+    prob = r$prob,
+    actual = factor(r$roc$response, levels = c(FALSE, TRUE),
+                    labels = c("No purchase", "Purchase"))
+  )))
+  prob_dt[, model := factor(model, levels = names(runs))]
+  ggplot(prob_dt, aes(x = prob, fill = actual)) +
+    geom_histogram(bins = 50, position = "identity", alpha = 0.6) +
+    geom_vline(xintercept = threshold, linetype = "dashed", colour = "grey40") +
+    scale_fill_manual(values = setNames(par.col.cat[1:2], levels(prob_dt$actual))) +
+    scale_y_log10() +
+    facet_wrap(~ model) +
+    labs(title = title, x = "Predicted purchase probability",
+         y = "Count (log scale)", fill = NULL) +
     theme_minimal()
 }
 
