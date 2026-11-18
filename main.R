@@ -5,11 +5,13 @@ library(scales)      # axis / label formatting
 library(patchwork)   # combining multiple plots
 library(GGally)      # pairwise plots
 library(corrplot)    # correlation matrices
+library(ranger)
 
 # Global Parameter Declaration ------------------
 par.yyyy <- 2025
 par.boot <- 1000
 par.cores <- 4
+par.trees <- 1000  # trees per random forest
 par.cor <- 0.4  # |r| above which a correlation counts as high
 par.vif <- 5    # VIF above which multicollinearity counts as high
 par.rare <- 0.01  # share of sessions below which a category level is binned
@@ -50,15 +52,50 @@ source("feature_engineering.R")
 # Exploratory Data Analysis ---------------------
 source("eda.R")
 
+# Model Setup -----------------------------------
+# Original columns only
+cols.original <- c(
+  "Administrative", "Administrative_Duration", "Informational",
+  "Informational_Duration", "ProductRelated", "ProductRelated_Duration",
+  "BounceRates", "ExitRates", "SpecialDay", "Month",
+  "OperatingSystems", "Browser", "Region", "TrafficType", "VisitorType",
+  "Weekend", "Revenue"
+)
+# Engineered features. Season and IsHolidaySeason replace Month.
+cols.eng <- c(
+  "Administrative_Log1p", "Administrative_Duration_Log1p", "Informational_Log1p",
+  "Informational_Duration_Log1p", "ProductRelated_Log1p",
+  "ProductRelated_Duration_Log1p", "BounceRates", "ExitRates",
+  "SpecialDay", "Season", "IsHolidaySeason",
+  "OperatingSystems", "Browser",
+  "Region", "TrafficType", "VisitorType", "Weekend", "HasAdministrative",
+  "HasInformational", "CategoriesVisited",
+  "AvgDurationPerPage", "Revenue"
+)
+
+# One stratified split on Revenue, shared by every model
+set.seed(par.yyyy)
+split.idx <- caret::createDataPartition(factor(dt$Revenue), p = 0.8, list = FALSE)
+split.original <- make_split(dt, cols.original, split.idx)
+split.eng <- make_split(dt, cols.eng, split.idx)
+
 # Model Building --------------------------------
 source("baseline_model.R")
 source("baseline_eng_model.R")
+source("tree_model.R")
+source("tree_eng_model.R")
+source("rf_model.R")
+source("rf_eng_model.R")
 
 # Results Comparison ----------------------------
-runs <- list(Original = baseline_run, Engineered = eng_run)
+runs <- list(Original = baseline_run, Engineered = eng_run,
+             OriginalTree = tree_run, EngineeredTree  = tree_eng_run,
+             OriginalRF = rf_run, EngineeredRF = rf_eng_run)
 print(results_table(runs))
 delong_test(runs$Original, runs$Engineered)
-save_plot(plot_roc(runs, "Logistic regression, test ROC curves"))
+delong_test(runs$OriginalTree, runs$EngineeredTree)
+delong_test(runs$OriginalRF, runs$EngineeredRF)
+save_plot(plot_roc(runs, "Test ROC curves"))
 save_plot(plot_cm(runs, "Confusion matrices (test, threshold = 0.5)"))
-
+save_plot(plot_prob_dist(runs, "Predicted probability distributions (test)"))
 
