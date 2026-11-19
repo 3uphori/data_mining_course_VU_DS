@@ -5,16 +5,16 @@ library(scales)      # axis / label formatting
 library(patchwork)   # combining multiple plots
 library(GGally)      # pairwise plots
 library(corrplot)    # correlation matrices
-library(ranger)
+library(ranger)      # tree models
 
 # Global Parameter Declaration ------------------
-par.yyyy <- 2025
-par.boot <- 1000
-par.cores <- 4
+par.yyyy <- 2025   # year used for seeding
+par.boot <- 1000   # boot samples
+par.cores <- 4     # cores used for parallel computing
 par.trees <- 1000  # trees per random forest
-par.cor <- 0.4  # |r| above which a correlation counts as high
-par.vif <- 5    # VIF above which multicollinearity counts as high
-par.rare <- 0.01  # share of sessions below which a category level is binned
+par.cor <- 0.4     # |r| above which a correlation counts as high
+par.vif <- 5       # VIF above which multicollinearity counts as high
+par.rare <- 0.01   # share of sessions below which a category level is binned
 
 # Colour palettes used by all charts, edit the hex codes to restyle them
 par.col.cat <- c(
