@@ -202,6 +202,22 @@ fit_rf <- function(train, test, num_trees = 100, threads = par.cores) {
                                  num.threads = threads)$predictions[, "TRUE"]))
 }
 
+# K-means fitted on train dataset (test rows join the nearest train centroid)
+fit_clusters <- function(train, test, cols, k, nstart = 25) {
+  mu <- sapply(train[, ..cols], mean)
+  s <- sapply(train[, ..cols], sd)
+  z_train <- scale(as.matrix(train[, ..cols]), mu, s)
+  z_test <- scale(as.matrix(test[, ..cols]), mu, s)
+  km <- kmeans(z_train, centers = k, nstart = nstart, iter.max = 100)
+  centers <- km$centers[order(-km$size), , drop = FALSE]
+  nearest <- function(z) {
+    d <- sapply(seq_len(k), function(j) rowSums(sweep(z, 2, centers[j, ])^2))
+    factor(max.col(-d, ties.method = "first"), levels = seq_len(k))
+  }
+  list(centers = centers, z_train = z_train,
+       train = nearest(z_train), test = nearest(z_test))
+}
+
 # Area under the precision-recall curve.
 average_precision <- function(y, p) {
   y <- y[order(p, decreasing = TRUE)]

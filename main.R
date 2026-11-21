@@ -15,6 +15,7 @@ par.trees <- 1000  # trees per random forest
 par.cor <- 0.4     # |r| above which a correlation counts as high
 par.vif <- 5       # VIF above which multicollinearity counts as high
 par.rare <- 0.01   # share of sessions below which a category level is binned
+par.k <- 4         # number of session clusters (based on literature review)
 par.ratios <- c(2, 5, 10, 20, 50)  # cost:gain ratios for the profit evaluation
 
 # Colour palettes used by all charts, edit the hex codes to restyle them
@@ -87,15 +88,18 @@ source("tree_model.R")
 source("tree_eng_model.R")
 source("rf_model.R")
 source("rf_eng_model.R")
+source("cluster_model.R")
 
 # Results Comparison ----------------------------
 runs <- list(Original = baseline_run, Engineered = eng_run,
              OriginalTree = tree_run, EngineeredTree  = tree_eng_run,
-             OriginalRF = rf_run, EngineeredRF = rf_eng_run)
+             OriginalRF = rf_run, EngineeredRF = rf_eng_run,
+             EngineeredCluster = cluster_run)
 print(results_table(runs))
 delong_test(runs$Original, runs$Engineered)
 delong_test(runs$OriginalTree, runs$EngineeredTree)
 delong_test(runs$OriginalRF, runs$EngineeredRF)
+delong_test(runs$Engineered, runs$EngineeredCluster)
 save_plot(plot_roc(runs, "Test ROC curves"))
 save_plot(plot_cm(runs, "Confusion matrices (test, threshold = 0.5)"))
 save_plot(plot_prob_dist(runs, "Predicted probability distributions (test)"))
