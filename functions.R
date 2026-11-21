@@ -304,6 +304,48 @@ plot_prob_dist <- function(runs, title, threshold = 0.5) {
     theme_minimal()
 }
 
+# Profit Evaluation --------------------------------
+
+# Profit per 1000 sessions from targeting every session with prob >= threshold.
+# cost is the cost of one targeted session relative to the gain from one buyer.
+profit <- function(y, prob, threshold, cost) {
+  target <- prob >= threshold
+  1000 * sum(target * (y - cost)) / length(y)
+}
+
+# Profit for 3 targeting rules (cost-based threshold / default 0.5 / everyone).
+profit_table <- function(runs, ratios) {
+  rbindlist(lapply(runs, function(r) rbindlist(lapply(ratios, function(k) {
+    y <- r$roc$response == "TRUE"
+    data.table(model = r$label, ratio = paste0("1:", k),
+               profit = round(profit(y, r$prob, 1 / k, 1 / k), 1),
+               profit_at_0.5 = round(profit(y, r$prob, 0.5, 1 / k), 1),
+               target_all = round(profit(y, r$prob, 0, 1 / k), 1))
+  }))))
+}
+
+# Profit curves over thresholds.
+plot_profit <- function(runs, ratios, title) {
+  curve_dt <- rbindlist(lapply(runs, function(r) rbindlist(lapply(ratios, function(k) {
+    y <- r$roc$response == "TRUE"
+    thresholds <- seq(0.01, 0.99, by = 0.01)
+    data.table(model = r$label, ratio = paste0("1:", k), cost = 1 / k,
+               threshold = thresholds,
+               profit = sapply(thresholds, function(t) profit(y, r$prob, t, 1 / k)))
+  }))))
+  curve_dt[, ratio := factor(ratio, levels = paste0("1:", ratios))]
+  ggplot(curve_dt, aes(x = threshold, y = profit, colour = model)) +
+    geom_line() +
+    geom_hline(yintercept = 0, colour = "grey70") +
+    geom_vline(data = unique(curve_dt[, .(ratio, cost)]), aes(xintercept = cost),
+               linetype = "dotted") +
+    scale_colour_manual(values = par.col.cat) +
+    facet_wrap(~ ratio, scales = "free_y") +
+    labs(title = title, x = "Threshold",
+         y = "Expected profit per 1000 sessions", colour = NULL) +
+    theme_minimal()
+}
+
 # Plot Saving --------------------------------------
 
 plot_counter <- new.env()

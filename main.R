@@ -15,6 +15,7 @@ par.trees <- 1000  # trees per random forest
 par.cor <- 0.4     # |r| above which a correlation counts as high
 par.vif <- 5       # VIF above which multicollinearity counts as high
 par.rare <- 0.01   # share of sessions below which a category level is binned
+par.ratios <- c(2, 5, 10, 20, 50)  # cost:gain ratios for the profit evaluation
 
 # Colour palettes used by all charts, edit the hex codes to restyle them
 par.col.cat <- c(
@@ -98,4 +99,9 @@ delong_test(runs$OriginalRF, runs$EngineeredRF)
 save_plot(plot_roc(runs, "Test ROC curves"))
 save_plot(plot_cm(runs, "Confusion matrices (test, threshold = 0.5)"))
 save_plot(plot_prob_dist(runs, "Predicted probability distributions (test)"))
+
+# Profit Evaluation -----------------------------
+profit_runs <- runs[c("Original", "Engineered")]
+print(profit_table(profit_runs, par.ratios))
+save_plot(plot_profit(profit_runs, par.ratios, "Profit by threshold (test)"))
 
