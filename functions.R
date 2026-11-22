@@ -167,6 +167,7 @@ make_split <- function(dt, cols, idx) {
   list(train = train, test = test)
 }
 
+<<<<<<< HEAD
 # Classification tree grown deep, then pruned at the cp with the lowest
 # cross-validated error. Returns the pruned tree and P(Revenue = TRUE) on test.
 # allow_root = FALSE never prunes to the root: the unweighted tree is otherwise
@@ -191,11 +192,37 @@ fit_tree <- function(train, test, cp = 0.0005, balanced = TRUE,
   fit <- rpart::prune(fit, cp = best_cp)
   cat("Tree pruned at cp =", signif(best_cp, 3), "with",
       sum(fit$frame$var == "<leaf>"), "leaves\n")
+=======
+# Classification tree grown deep, then pruned at the cp with the lowest cross-validated error. 
+fit_tree <- function(train, test, cp = 0.0005, balanced = FALSE,
+                     minbucket = 10, maxdepth = 5) {
+  # balanced = TRUE gives equal class priors, which make the splits care about
+  # the rare purchase class but inflate the leaf probabilities (rank them, don't
+  # read them as purchase rates). The default keeps natural probabilities.
+  parms <- if (balanced) list(prior = c(0.5, 0.5)) else NULL
+  # With natural priors the cross-validated error always picks the root (no tree
+  # beats "always FALSE"), so the tree is not pruned and cp is 0; maxdepth and
+  # minbucket limit its size instead.
+  fit <- rpart::rpart(Revenue ~ ., data = train, method = "class",
+                      parms = parms,
+                      control = rpart::rpart.control(
+                        cp = if (balanced) cp else 0,
+                        xval = if (balanced) 10 else 0,
+                        minbucket = minbucket, maxdepth = maxdepth))
+  if (balanced) {
+    # Minimum cross-validated error. The 1-SE rule collapses to the root here.
+    cpt <- as.data.frame(fit$cptable)
+    best_cp <- cpt$CP[which.min(cpt$xerror)]
+    fit <- rpart::prune(fit, cp = best_cp)
+  }
+  cat("Tree has", sum(fit$frame$var == "<leaf>"), "leaves\n")
+>>>>>>> 310e84abec76dbf9221714b5fc7d93eb48d9ae42
   list(fit = fit,
        prob = as.numeric(predict(fit, newdata = test, type = "prob")[, "TRUE"]))
 }
 
 # Random forest (ranger, multithreaded) with probability outputs at the natural
+<<<<<<< HEAD
 # class priors. Returns the fit and P(Revenue = TRUE) on test.
 # class_weights (in factor level order, FALSE then TRUE) makes the splits
 # cost-sensitive; NULL keeps the natural priors.
@@ -205,9 +232,135 @@ fit_rf <- function(train, test, num_trees = 100, threads = par.cores,
                         probability = TRUE, importance = "impurity",
                         num.threads = threads, seed = par.yyyy,
                         class.weights = class_weights)
+=======
+# class priors by default. Returns the fit and P(Revenue = TRUE) on test.
+fit_rf <- function(train, test, num_trees = 100, threads = par.cores,
+                   balanced = FALSE) {
+  # balanced = TRUE: class weights n_neg/n_pos on purchases (priors of 0.5), which
+  # only steer ranger's splits.
+  # Probabilities are then inflated: rank them (AUC), don't read them as rates.
+  w <- if (balanced) c(1, sum(train$Revenue == "FALSE") /
+                         sum(train$Revenue == "TRUE")) else NULL
+  fit <- ranger::ranger(Revenue ~ ., data = train, num.trees = num_trees,
+                        probability = TRUE, importance = "impurity",
+                        class.weights = w,
+                        num.threads = threads, seed = par.yyyy)
+>>>>>>> 310e84abec76dbf9221714b5fc7d93eb48d9ae42
   list(fit = fit,
        prob = as.numeric(predict(fit, data = test,
                                  num.threads = threads)$predictions[, "TRUE"]))
+}
+
+# Simple XGBoost: factors one-hot encoded, fixed shallow trees, natural class
+# priors by default. Returns the fit and P(Revenue = TRUE) on test.
+fit_xgb <- function(train, test, nrounds = par.xgb.rounds, threads = par.cores,
+                    balanced = FALSE) {
+  # balanced = TRUE: scale_pos_weight n_neg/n_pos (priors of 0.5), which inflates
+  # the probabilities.
+  # Probabilities are then inflated: rank them (AUC), don't read them as rates.
+  spw <- if (balanced) sum(train$Revenue == "FALSE") /
+    sum(train$Revenue == "TRUE") else 1
+  mm <- function(d) model.matrix(~ . - 1, data = d[, !"Revenue"])
+  x_train <- mm(train)
+  x_test <- mm(test)
+  d_train <- xgboost::xgb.DMatrix(x_train,
+                                  label = as.numeric(train$Revenue == "TRUE"))
+  fit <- xgboost::xgb.train(
+    params = list(objective = "binary:logistic", eval_metric = "auc",
+                  max_depth = 3, eta = 0.1, subsample = 0.8,
+                  colsample_bytree = 0.8, scale_pos_weight = spw,
+                  nthread = threads, seed = par.yyyy),
+    data = d_train, nrounds = nrounds, verbose = 0
+  )
+  list(fit = fit, prob = as.numeric(predict(fit, x_test)))
+}
+
+# CV PR-AUC of one XGBoost parameter set. Takes plain matrices so it can run on
+# parallel workers (DMatrix objects cannot be sent to other processes).
+xgb_cv_score <- function(params, x_mat, y_lab, nrounds, nfold, seed) {
+  set.seed(seed)  # same CV folds for every parameter set
+  cv <- xgboost::xgb.cv(params = params,
+                        data = xgboost::xgb.DMatrix(x_mat, label = y_lab),
+                        nrounds = nrounds, nfold = nfold, stratified = TRUE,
+                        verbose = 0)
+  tail(as.data.frame(cv$evaluation_log)$test_aucpr_mean, 1)
+}
+
+# Simple XGBoost with the hyperparameters chosen from a grid. Each combination
+# is scored by 5-fold stratified CV PR-AUC on train, in parallel, with the same
+# fixed number of rounds and natural class priors, as in fit_xgb. The best
+# combination is refit on all of train. Returns the fit, P(Revenue = TRUE) on
+# test, the best parameters and the full grid with scores.
+fit_xgb_tuned <- function(train, test, nrounds = par.xgb.rounds,
+                          threads = par.cores, nfold = 5,
+                          grid = as.data.table(expand.grid(
+                            max_depth = c(2, 3, 4, 6),
+                            eta = c(0.05, 0.1),
+                            min_child_weight = c(1, 10),
+                            subsample = c(0.7, 1)))) {
+  grid <- copy(grid)
+  mm <- function(d) model.matrix(~ . - 1, data = d[, !"Revenue"])
+  x_train <- mm(train)
+  y_train <- as.numeric(train$Revenue == "TRUE")
+  make_params <- function(row, nthread) list(
+    objective = "binary:logistic", eval_metric = "aucpr",
+    max_depth = row$max_depth, eta = row$eta,
+    min_child_weight = row$min_child_weight, subsample = row$subsample,
+    colsample_bytree = 0.8,
+    nthread = nthread, seed = par.yyyy
+  )
+
+  # One single-threaded CV per worker
+  param_list <- lapply(seq_len(nrow(grid)),
+                       function(i) make_params(grid[i], nthread = 1))
+  cl <- parallel::makeCluster(min(threads, nrow(grid)))
+  on.exit(parallel::stopCluster(cl), add = TRUE)
+  scores <- parallel::parLapply(cl, param_list, xgb_cv_score, x_mat = x_train,
+                                y_lab = y_train, nrounds = nrounds,
+                                nfold = nfold, seed = par.yyyy)
+  grid[, cv_aucpr := unlist(scores)]
+  setorder(grid, -cv_aucpr)
+  best <- grid[1]
+  cat("XGB best CV PR-AUC", round(best$cv_aucpr, 4), "
+")
+
+  fit <- xgboost::xgb.train(
+    params = make_params(best, nthread = threads),
+    data = xgboost::xgb.DMatrix(x_train, label = y_train),
+    nrounds = nrounds, verbose = 0
+  )
+  list(fit = fit, prob = as.numeric(predict(fit, mm(test))),
+       best = best, grid = grid)
+}
+
+# Logistic regression with the same interface as the fit_* functions.
+fit_lr <- function(train, test) {
+  fit <- glm(Revenue ~ ., data = train, family = binomial())
+  list(fit = fit, prob = as.numeric(predict(fit, newdata = test,
+                                            type = "response")))
+}
+
+# Threshold with the highest F1 on out-of-fold predictions of fit_fun(train,
+# test), a function returning list(prob = P(Revenue = TRUE) on test). Only train
+# is used. Natural-scale probabilities are mostly far below 0.5, so a cutoff of
+# 0.5 flags few sessions (high accuracy, low recall and F1); this finds the
+# cutoff that balances precision and recall for each model.
+f1_threshold <- function(train, fit_fun, nfold = 5,
+                         grid = seq(0.01, 0.99, by = 0.005)) {
+  set.seed(par.yyyy)
+  folds <- caret::createFolds(train$Revenue, k = nfold)
+  oof <- numeric(nrow(train))
+  for (idx in folds) oof[idx] <- fit_fun(train[-idx], train[idx])$prob
+  y <- train$Revenue == "TRUE"
+  f1 <- sapply(grid, function(t) {
+    tp <- sum(oof >= t & y)
+    if (tp == 0) return(0)
+    2 * tp / (sum(oof >= t) + sum(y))
+  })
+  cat("F1-optimal threshold", grid[which.max(f1)], "(out-of-fold F1",
+      round(max(f1), 4), ")
+")
+  grid[which.max(f1)]
 }
 
 # K-means fitted on train dataset (test rows join the nearest train centroid)
