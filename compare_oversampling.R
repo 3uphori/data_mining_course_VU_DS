@@ -19,12 +19,10 @@ pred_tree <- function(train, newdata, weighted = FALSE) {
   set.seed(par.yyyy)  # fixes the rpart cross-validation folds
   # balanced = TRUE is rpart's equal class priors, i.e. class weighting. Pruning
   # uses cross-validation on the training rows (optimistic on oversampled data).
-  # allow_root = FALSE: the unweighted tree would otherwise collapse to the root.
-  fit_tree(train, newdata, balanced = weighted, allow_root = FALSE)$prob
+  fit_tree(train, newdata, balanced = weighted)$prob
 }
 pred_forest <- function(train, newdata, weighted = FALSE) {
-  cw <- if (weighted) c(1, sum(train$Revenue == "FALSE") / sum(train$Revenue == "TRUE"))
-  fit_rf(train, newdata, num_trees = par.trees, class_weights = cw)$prob
+  fit_rf(train, newdata, num_trees = par.trees, balanced = weighted)$prob
 }
 
 # Resample the training set only; the test set stays untouched and identical.
