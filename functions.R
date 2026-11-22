@@ -169,12 +169,15 @@ make_split <- function(dt, cols, idx) {
 
 # Classification tree grown deep, then pruned at the cp with the lowest
 # cross-validated error. Returns the pruned tree and P(Revenue = TRUE) on test.
+# allow_root = FALSE never prunes to the root: the unweighted tree is otherwise
+# pruned to a single leaf (constant prediction, AUC 0.5) because with rare
+# purchases no split lowers the cross-validated error.
 fit_tree <- function(train, test, cp = 0.0005, balanced = TRUE,
-                     minbucket = 10, maxdepth = 5) {
+                     minbucket = 10, maxdepth = 5, allow_root = TRUE) {
   # Equal class priors make the splits care about the rare purchase class.
   # Leaf probabilities are then inflated: rank them (AUC), don't read them as
   # real purchase rates.
-  parms <- if (balanced) list(prior = c(0.5, 0.5)) else list()
+  parms <- if (balanced) list(prior = c(0.5, 0.5)) else list(split = "gini")
   fit <- rpart::rpart(Revenue ~ ., data = train, method = "class",
                       parms = parms,
                       control = rpart::rpart.control(cp = cp, xval = 10,
@@ -183,6 +186,7 @@ fit_tree <- function(train, test, cp = 0.0005, balanced = TRUE,
   # Minimum cross-validated error. The 1-SE rule collapses to the root here,
   # since with rare purchases no tree clearly beats "always FALSE".
   cpt <- as.data.frame(fit$cptable)
+  if (!allow_root && any(cpt$nsplit > 0)) cpt <- cpt[cpt$nsplit > 0, ]
   best_cp <- cpt$CP[which.min(cpt$xerror)]
   fit <- rpart::prune(fit, cp = best_cp)
   cat("Tree pruned at cp =", signif(best_cp, 3), "with",
@@ -193,10 +197,14 @@ fit_tree <- function(train, test, cp = 0.0005, balanced = TRUE,
 
 # Random forest (ranger, multithreaded) with probability outputs at the natural
 # class priors. Returns the fit and P(Revenue = TRUE) on test.
-fit_rf <- function(train, test, num_trees = 100, threads = par.cores) {
+# class_weights (in factor level order, FALSE then TRUE) makes the splits
+# cost-sensitive; NULL keeps the natural priors.
+fit_rf <- function(train, test, num_trees = 100, threads = par.cores,
+                   class_weights = NULL) {
   fit <- ranger::ranger(Revenue ~ ., data = train, num.trees = num_trees,
                         probability = TRUE, importance = "impurity",
-                        num.threads = threads, seed = par.yyyy)
+                        num.threads = threads, seed = par.yyyy,
+                        class.weights = class_weights)
   list(fit = fit,
        prob = as.numeric(predict(fit, data = test,
                                  num.threads = threads)$predictions[, "TRUE"]))
