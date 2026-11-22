@@ -8,9 +8,14 @@ test  <- split.original$test
 tree <- fit_tree(train, test)
 print(round(tree$fit$variable.importance, 1))
 
-# --- 3) Evaluation (test set, threshold = 0.5) -------------------------------
-tree_run <- evaluate(test$Revenue == "TRUE", tree$prob, "Tree Original")
+# Cutoff with the best F1, chosen on train (out-of-fold)
+th <- f1_threshold(train, fit_tree)
+
+# --- 3) Evaluation (test set, threshold tuned for F1 on train) ---------------
+tree_run <- evaluate(test$Revenue == "TRUE", tree$prob, "Tree Original",
+  threshold = th)
 print(tree_run$metrics)
 print(tree_run$cm)
 print(plot_prob_dist(list("Tree Original" = tree_run),
-                     "Predicted probability distribution (Tree Original, test)"))
+                     "Predicted probability distribution (Tree Original, test)",
+                     threshold = th))

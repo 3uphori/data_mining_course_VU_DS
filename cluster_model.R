@@ -34,7 +34,16 @@ save_plot(
 fit <- glm(Revenue ~ ., data = train, family = binomial())
 test_prob <- predict(fit, newdata = test, type = "response")
 
-cluster_run <- evaluate(test$Revenue == "TRUE", test_prob, "EngineeredCluster")
+# Cutoff with the best F1, chosen on train (clusters are refit inside each fold)
+th <- f1_threshold(split.eng$train, function(tr, te) {
+  cl <- fit_clusters(tr, te, cols.cluster, par.k)
+  tr <- copy(tr)[, Cluster := cl$train]
+  te <- copy(te)[, Cluster := cl$test]
+  fit_lr(tr, te)
+})
+
+cluster_run <- evaluate(test$Revenue == "TRUE", test_prob, "EngineeredCluster",
+                        threshold = th)
 print(cluster_run$metrics)
 print(cluster_run$cm)
 
