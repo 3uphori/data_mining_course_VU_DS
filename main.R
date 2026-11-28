@@ -17,7 +17,7 @@ par.cor <- 0.4     # |r| above which a correlation counts as high
 par.vif <- 5       # VIF above which multicollinearity counts as high
 par.rare <- 0.01   # share of sessions below which a category level is binned
 par.xgb.rounds <- 200  # boosting rounds for XGBoost
-par.k <- 4        # number of session clusters (based on literature review)
+par.k <- 5        # number of session clusters (based on literature review)
 par.ratios <- c(2, 5, 10, 20, 50)  # cost:gain ratios for the profit evaluation
 
 # Colour palettes used by all charts, edit the hex codes to restyle them
