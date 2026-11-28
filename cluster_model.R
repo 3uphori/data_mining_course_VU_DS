@@ -31,20 +31,24 @@ save_plot(
     theme(legend.position = "none")
 )
 
-fit <- glm(Revenue ~ ., data = train, family = binomial())
-test_prob <- predict(fit, newdata = test, type = "response")
-
-# Cutoff with the best F1, chosen on train (clusters are refit inside each fold)
-th <- f1_threshold(split.eng$train, function(tr, te) {
+# Cluster added as a predictor to each engineered model
+with_clusters <- function(fit_fun) function(tr, te) {
   cl <- fit_clusters(tr, te, cols.cluster, par.k)
-  tr <- copy(tr)[, Cluster := cl$train]
-  te <- copy(te)[, Cluster := cl$test]
-  fit_lr(tr, te)
+  fit_fun(copy(tr)[, Cluster := cl$train], copy(te)[, Cluster := cl$test])
+}
+cluster_fits <- list(
+  "EngineeredCluster" = fit_lr,
+  "Tree EngineeredCluster" = fit_tree,
+  "RF EngineeredCluster" = function(tr, te) fit_rf(tr, te, num_trees = par.trees),
+  "XGB EngineeredCluster" = fit_xgb
+)
+cluster_runs <- lapply(names(cluster_fits), function(m) {
+  prob <- cluster_fits[[m]](train, test)$prob
+  # Cutoff with the best F1, chosen on train (clusters are refit inside each fold)
+  th <- f1_threshold(split.eng$train, with_clusters(cluster_fits[[m]]))
+  evaluate(test$Revenue == "TRUE", prob, m, threshold = th)
 })
-
-cluster_run <- evaluate(test$Revenue == "TRUE", test_prob, "EngineeredCluster",
-                        threshold = th)
-print(cluster_run$metrics)
-print(cluster_run$cm)
+names(cluster_runs) <- names(cluster_fits)
+print(results_table(cluster_runs))
 
 rm(profile_long)

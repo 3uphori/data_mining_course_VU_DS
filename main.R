@@ -102,8 +102,8 @@ runs <- list(Original = baseline_run, Engineered = eng_run,
              OriginalRF = rf_run, EngineeredRF = rf_eng_run,
              OriginalXGB = xgb_run, EngineeredXGB = xgb_eng_run,
              OriginalXGBTuned = xgb_tuned_run,
-             EngineeredXGBTuned = xgb_tuned_eng_run,
-             EngineeredCluster = cluster_run)
+             EngineeredXGBTuned = xgb_tuned_eng_run)
+runs <- c(runs, cluster_runs)
 print(results_table(runs))
 delong_test(runs$Original, runs$Engineered)
 delong_test(runs$OriginalTree, runs$EngineeredTree)
@@ -112,6 +112,9 @@ delong_test(runs$OriginalXGB, runs$EngineeredXGB)
 delong_test(runs$OriginalXGB, runs$OriginalXGBTuned)
 delong_test(runs$EngineeredXGB, runs$EngineeredXGBTuned)
 delong_test(runs$Engineered, runs$EngineeredCluster)
+delong_test(runs$EngineeredTree, runs$`Tree EngineeredCluster`)
+delong_test(runs$EngineeredRF, runs$`RF EngineeredCluster`)
+delong_test(runs$EngineeredXGB, runs$`XGB EngineeredCluster`)
 save_plot(plot_roc(runs, "Test ROC curves"))
 save_plot(plot_cm(runs, "Confusion matrices (test, F1-optimal threshold per model)"))
 save_plot(plot_prob_dist(runs, "Predicted probability distributions (test)"))
