@@ -120,7 +120,9 @@ save_plot(plot_cm(runs, "Confusion matrices (test, F1-optimal threshold per mode
 save_plot(plot_prob_dist(runs, "Predicted probability distributions (test)"))
 
 # Profit Evaluation -----------------------------
-profit_runs <- runs[c("Original", "Engineered")]
+profit_runs <- runs[c("Original", "Engineered", "OriginalTree", "EngineeredTree",
+                      "OriginalRF", "EngineeredRF", "OriginalXGB", "EngineeredXGB")]
 print(profit_table(profit_runs, par.ratios))
-save_plot(plot_profit(profit_runs, par.ratios, "Profit by threshold (test)"))
+save_plot(plot_profit(profit_runs[grep("^Engineered", names(profit_runs))],
+                      par.ratios, "Profit by threshold (test, engineered features)"))
 
