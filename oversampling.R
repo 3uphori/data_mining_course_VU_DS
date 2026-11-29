@@ -1,12 +1,14 @@
-# Oversampling helper: oversample(train) returns a balanced copy of train.
+# Oversampling helper: oversample(train) returns an oversampled copy of train.
+# Use it on the training set only, never on the test set.
 # Two methods are implemented:
-# -  method = "smote"     SMOTE (smotefamily::SMOTE) until both classes are equal.
-# -  method = "smoteenn"  SMOTE, then Edited Nearest Neighbours:
+# -  method = "smote"     SMOTE (smotefamily::SMOTE): adds synthetic purchases
+#                         until the classes are roughly equal.
+# -  method = "smoteenn"  SMOTE, then Edited Nearest Neighbours: drops every row
+#                         whose nearest neighbours mostly have the other class.
+# Call set.seed() before oversample() to make the result reproducible.
 
 # install.packages("smotefamily")
 # install.packages("class")  # ships with R, usually already installed
-
-set.seed(123)
 
 oversample <- function(train, target = "Revenue", method = c("smote", "smoteenn"),
                        k = 5, enn_k = 3) {
@@ -16,13 +18,18 @@ oversample <- function(train, target = "Revenue", method = c("smote", "smoteenn"
   labels <- dt[[target]]
   features <- dt[, setdiff(names(dt), target), with = FALSE]
 
+  na_cols <- names(features)[sapply(features, anyNA)]
+  if (length(na_cols) > 0) stop("SMOTE cannot handle NA, found in: ", paste(na_cols, collapse = ", "))
+
+  # binary: logicals and integer columns holding only 0/1 (e.g. IsHolidaySeason)
   factor_cols <- names(features)[sapply(features, is.factor)]
-  logical_cols <- names(features)[sapply(features, is.logical)]
-  numeric_cols <- setdiff(names(features), c(factor_cols, logical_cols))
+  binary_cols <- names(features)[sapply(features, function(v)
+    is.logical(v) || (is.integer(v) && all(v %in% c(0L, 1L))))]
+  numeric_cols <- setdiff(names(features), c(factor_cols, binary_cols))
   factor_levels <- lapply(features[, ..factor_cols], levels)
 
   # SMOTE only works on numbers: one 0/1 column per factor level,
-  # logicals as 0/1, everything else as is.
+  # binary columns as 0/1, everything else as is.
   mat <- do.call(cbind, lapply(names(features), function(col) {
     if (col %in% factor_cols) {
       dummies <- sapply(factor_levels[[col]], function(l) as.numeric(features[[col]] == l))
@@ -69,8 +76,9 @@ oversample <- function(train, target = "Revenue", method = c("smote", "smoteenn"
       dummy_cols <- paste0(col, "=", factor_levels[[col]])
       best <- max.col(new_mat[, dummy_cols, drop = FALSE], ties.method = "first")
       factor(factor_levels[[col]][best], levels = factor_levels[[col]])
-    } else if (col %in% logical_cols) {
-      new_mat[, col] >= 0.5
+    } else if (col %in% binary_cols) {
+      if (is.logical(features[[col]])) new_mat[, col] >= 0.5
+      else as.integer(new_mat[, col] >= 0.5)
     } else if (is.integer(features[[col]])) {
       as.integer(round(new_mat[, col]))
     } else {

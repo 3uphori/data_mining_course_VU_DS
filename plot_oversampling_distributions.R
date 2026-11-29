@@ -1,22 +1,23 @@
-# Plots every original variable's distribution for the original, SMOTE and
+# Plots every engineered variable's distribution for the original, SMOTE and
 # SMOTEENN training sets, to check what oversampling does to each variable.
-# Run main.R down to "Model Setup" first (needs split.original and the colour
-# palette). Source it from main.R, or on its own:
-#   source("plot_oversampling_distributions.R")
+# Needs main.R run down to "Model Setup" (split.eng and the colour palette).
 source("oversampling.R")
 
-sets <- list(
-  Original = split.original$train,
-  SMOTE    = oversample(split.original$train, method = "smote", seed = par.yyyy),
-  SMOTEENN = oversample(split.original$train, method = "smoteenn", seed = par.yyyy)
-)
-all_sets <- rbindlist(lapply(sets, as.data.table), idcol = "Dataset")
+train <- split.eng$train
+set.seed(par.yyyy)
+train.smote <- repair_engineered(oversample(train, method = "smote"))
+set.seed(par.yyyy)
+train.smoteenn <- repair_engineered(oversample(train, method = "smoteenn"))
+
+sets <- list(Original = train, SMOTE = train.smote, SMOTEENN = train.smoteenn)
+all_sets <- rbindlist(sets, idcol = "Dataset")
 all_sets[, Dataset := factor(Dataset, levels = names(sets))]
 
-# Logical columns are shown as categories.
-vars <- setdiff(names(split.original$train), "Revenue")
-lgl_cols <- vars[sapply(split.original$train[, ..vars], is.logical)]
-all_sets[, (lgl_cols) := lapply(.SD, as.factor), .SDcols = lgl_cols]
+# Logical and 0/1 columns (e.g. Weekend, IsHolidaySeason) are shown as categories.
+vars <- setdiff(names(train), "Revenue")
+binary_vars <- vars[sapply(train[, ..vars], function(v)
+  is.logical(v) || (is.integer(v) && all(v %in% c(0L, 1L))))]
+all_sets[, (binary_vars) := lapply(.SD, as.factor), .SDcols = binary_vars]
 cat_vars <- vars[sapply(all_sets[, ..vars], is.factor)]
 num_vars <- setdiff(vars, cat_vars)
 set_cols <- setNames(par.col.cat[seq_along(sets)], names(sets))

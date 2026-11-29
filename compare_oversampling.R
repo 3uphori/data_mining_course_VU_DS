@@ -1,80 +1,92 @@
-# Compares different oversampling / class-imbalance methods on:
-# LogisticRegression, DecisionTree and RandomForrest algorithms for a quick view
+# Does oversampling help with the class imbalance, and which method helps most?
+#
+# Every model is trained on the engineered train set (split.eng) in four ways:
+#   Original   train set as is (the reference)
+#   Weighted   purchases weighted by n_no_purchase / n_purchase
+#   SMOTE      oversampled train set (oversampling.R)
+#   SMOTEENN   SMOTE, then noisy rows removed (oversampling.R)
+
+# All are scored on the same, untouched test set by ROC AUC.
+# Significance tested using paired DeLong test.
 source("oversampling.R")
 
-test <- split.original$test
+cmp.train <- split.eng$train
+cmp.test  <- split.eng$test
+alpha <- 0.05  # significance level of the DeLong tests
 
-# Predictors: fit on train, return P(Revenue = TRUE) for newdata.
-pred_logistic <- function(train, newdata, weighted = FALSE) {
-  w <- if (weighted) ifelse(train$Revenue == "TRUE",
-                            sum(train$Revenue == "FALSE") / sum(train$Revenue == "TRUE"), 1)
-  # Fractional weights trigger a harmless "non-integer #successes" warning.
-  fit <- withCallingHandlers(
-    glm(Revenue ~ ., data = train, family = binomial(), weights = w),
-    warning = function(w) if (grepl("non-integer", conditionMessage(w)))
-      invokeRestart("muffleWarning"))
-  predict(fit, newdata = newdata, type = "response")
-}
-pred_tree <- function(train, newdata, weighted = FALSE) {
-  set.seed(par.yyyy)  # fixes the rpart cross-validation folds
-  # balanced = TRUE is rpart's equal class priors, i.e. class weighting. Pruning
-  # uses cross-validation on the training rows (optimistic on oversampled data).
-  fit_tree(train, newdata, balanced = weighted)$prob
-}
-pred_forest <- function(train, newdata, weighted = FALSE) {
-  fit_rf(train, newdata, num_trees = par.trees, balanced = weighted)$prob
+# Synthetic oversampling
+set.seed(par.yyyy)
+train.smote <- oversample(cmp.train, method = "smote")
+set.seed(par.yyyy)
+train.smoteenn <- oversample(cmp.train, method = "smoteenn")
+
+# Logistic regression. 
+fit_logistic <- function(train, balanced = FALSE) {
+  ratio <- sum(train$Revenue == "FALSE") / sum(train$Revenue == "TRUE")
+  case_weights <- if (balanced) ifelse(train$Revenue == "TRUE", ratio, 1)
+  fit <- glm(Revenue ~ ., data = train, family = quasibinomial(),
+             weights = case_weights)
+  predict(fit, newdata = cmp.test, type = "response")
 }
 
-# Resample the training set only; the test set stays untouched and identical.
-train.smote    <- oversample(split.original$train, method = "smote", seed = par.yyyy)
-train.smoteenn <- oversample(split.original$train, method = "smoteenn", seed = par.yyyy)
 
-# Threshold maximising F1 on out-of-fold predictions of the training set.
-tune_threshold <- function(predictor, train, folds = 5) {
-  set.seed(par.yyyy)
-  oof <- numeric(nrow(train))
-  for (hold in caret::createFolds(train$Revenue, k = folds)) {
-    oof[hold] <- predictor(train[-hold], train[hold])
+models <- list(
+  Logistic = fit_logistic,
+  Tree = function(train, balanced = FALSE) {
+    set.seed(par.yyyy)  # fixes the cross-validation folds of the pruning
+    fit_tree(train, cmp.test, balanced = balanced)$prob
+  },
+  RF = function(train, balanced = FALSE) {
+    fit_rf(train, cmp.test, num_trees = par.trees, balanced = balanced)$prob
+  },
+  XGB = function(train, balanced = FALSE) {
+    fit_xgb(train, cmp.test, balanced = balanced)$prob
   }
-  y <- train$Revenue == "TRUE"
-  grid <- seq(0.01, 0.99, by = 0.01)
-  f1 <- sapply(grid, function(t) {
-    tp <- sum(oof >= t & y)
-    if (tp == 0) return(0)
-    2 * tp / (sum(oof >= t) + sum(y))
-  })
-  grid[which.max(f1)]
-}
+)
 
-# Fits one model under every strategy and reports the comparison.
-compare_model <- function(predictor, name) {
-  y <- test$Revenue == "TRUE"
-  thr <- tune_threshold(predictor, split.original$train)
-  p.orig <- predictor(split.original$train, test)
+y <- cmp.test$Revenue == "TRUE"
+comparison <- list()
+for (model in names(models)) {
+  fit <- models[[model]]
   runs <- list(
-    evaluate(y, p.orig, paste(name, "Original")),
-    evaluate(y, predictor(split.original$train, test, weighted = TRUE),
-             paste(name, "Weighted")),
-    evaluate(y, predictor(train.smote, test), paste(name, "SMOTE")),
-    evaluate(y, predictor(train.smoteenn, test), paste(name, "SMOTEENN"))
+    Original = evaluate(y, fit(cmp.train), "Original"),
+    Weighted = evaluate(y, fit(cmp.train, balanced = TRUE), "Weighted"),
+    SMOTE    = evaluate(y, fit(train.smote), "SMOTE"),
+    SMOTEENN = evaluate(y, fit(train.smoteenn), "SMOTEENN")
   )
-  names(runs) <- sapply(runs, `[[`, "label")
-  # Same model and probabilities as Original, only the decision rule differs,
-  # so ROC AUC is identical and it is left out of the ROC / DeLong / probability plots.
-  tuned <- evaluate(y, p.orig, paste0(name, " Tuned (t=", thr, ")"), threshold = thr)
+  save_plot(plot_roc(runs, paste(model, "- ROC curves by imbalance method (engineered features, test)")))
 
-  all_runs <- c(runs, setNames(list(tuned), tuned$label))
-
-  cat("\n==", name, "==\n")
-  print(results_table(all_runs))
-  for (i in 2:4) delong_test(runs[[1]], runs[[i]])
-  save_plot(plot_roc(runs, paste(name, "imbalance handling: test ROC curves")))
-  save_plot(plot_cm(all_runs,
-                    paste(name, "imbalance handling: confusion matrices (test)")))
-  save_plot(plot_prob_dist(runs, paste(name, "imbalance handling: predicted probability distributions (test, threshold = 0.5)")))
-  all_runs
+  for (method in c("Weighted", "SMOTE", "SMOTEENN")) {
+    comparison[[length(comparison) + 1]] <- data.table(
+      model = model,
+      method = method,
+      auc_original = runs$Original$metrics$roc_auc,
+      auc_method = runs[[method]]$metrics$roc_auc,
+      p_value = delong_test(runs$Original, runs[[method]])
+    )
+  }
 }
+comparison <- rbindlist(comparison)
 
-over_runs <- compare_model(pred_logistic, "Logistic")
-tree_runs <- compare_model(pred_tree, "Tree")
-rf_runs   <- compare_model(pred_forest, "RF")
+# Effect of each method on each model, compared with Original.
+# 12 tests without a correction for multiple testing
+comparison[, change := auc_method - auc_original]
+comparison[, result := fifelse(p_value >= alpha, "no significant change",
+                               fifelse(change > 0, "improved", "harmed"))]
+print(comparison[, .(model, method,
+                     auc_original = round(auc_original, 4),
+                     auc_method = round(auc_method, 4),
+                     change = round(change, 4),
+                     p_value = signif(p_value, 3),
+                     result)])
+
+# Winner: the method that significantly improves the most models without
+# significantly harming any; ties are broken by the mean AUC change.
+summary_by_method <- comparison[, .(improved = sum(result == "improved"),
+                                    harmed = sum(result == "harmed"),
+                                    mean_change = round(mean(change), 4)),
+                                by = method]
+print(summary_by_method)
+candidates <- summary_by_method[improved > 0 & harmed == 0][order(-improved, -mean_change)]
+winner <- if (nrow(candidates) > 0) candidates$method[1] else "none"
+cat("\nWinning method:", winner, "\n")
