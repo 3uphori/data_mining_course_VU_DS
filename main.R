@@ -1,38 +1,38 @@
 # Library Loading -------------------------------
-library(data.table)  # data manipulation
-library(ggplot2)     # plotting
-library(scales)      # axis / label formatting
-library(patchwork)   # combining multiple plots
-library(GGally)      # pairwise plots
-library(corrplot)    # correlation matrices
-library(ranger)      # tree models
-library(xgboost)     # gradient boosting
+library(data.table)
+library(ggplot2)
+library(scales)
+library(patchwork)
+library(GGally)
+library(corrplot)
+library(ranger)
+library(xgboost)
 
 # Global Parameter Declaration ------------------
-par.yyyy <- 2025   # year used for seeding
-par.boot <- 1000   # boot samples
-par.cores <- 4     # cores used for parallel computing
-par.trees <- 1000  # trees per random forest
-par.cor <- 0.4     # |r| above which a correlation counts as high
-par.vif <- 5       # VIF above which multicollinearity counts as high
-par.rare <- 0.01   # share of sessions below which a category level is binned
-par.xgb.rounds <- 200  # boosting rounds for XGBoost
-par.k <- 5        # number of session clusters (based on literature review)
+par.yyyy <- 2025
+par.boot <- 1000                   # boot samples
+par.cores <- 4
+par.trees <- 1000                  # trees per random forest
+par.cor <- 0.4                     # |r| above which a correlation counts as high
+par.vif <- 5                       # VIF above which multicollinearity counts as high
+par.rare <- 0.01                   # share of sessions below which a category level is binned
+par.xgb.rounds <- 1000              # boosting rounds for XGBoost
+par.k <- 4                         # number of session clusters (based on literature review)
 par.ratios <- c(2, 5, 10, 20, 50)  # cost:gain ratios for the profit evaluation
 
 # Colour palettes used by all charts, edit the hex codes to restyle them
 par.col.cat <- c(
-  "#2a78d6",  # 1 blue    (Revenue = TRUE)
-  "#eb6834",  # 2 orange  (Revenue = FALSE)
-  "#1baf7a",  # 3 aqua
-  "#eda100",  # 4 yellow
-  "#e87ba4",  # 5 magenta
-  "#008300"   # 6 green
+  "#78003F",  # also represents Revenue = TRUE
+  "#414141",  # also represents Revenue = FALSE
+  "#DCDCDC",
+  "#E64164",
+  "#02487f",
+  "#901a1e"
 )
 par.col.grad <- c(
-  low  = "#2a78d6",  # most negative value
-  mid  = "#f0efec",  # zero
-  high = "#e34948"   # most positive value
+  low  = "#414141",
+  mid  = "#DCDCDC",
+  high = "#78003F"
 )
 
 dir.dt <- "online_shoppers_intention.csv"
@@ -102,8 +102,8 @@ runs <- list(Original = baseline_run, Engineered = eng_run,
              OriginalRF = rf_run, EngineeredRF = rf_eng_run,
              OriginalXGB = xgb_run, EngineeredXGB = xgb_eng_run,
              OriginalXGBTuned = xgb_tuned_run,
-             EngineeredXGBTuned = xgb_tuned_eng_run)
-runs <- c(runs, cluster_runs)
+             EngineeredXGBTuned = xgb_tuned_eng_run,
+             EngineeredCluster = cluster_run)
 print(results_table(runs))
 delong_test(runs$Original, runs$Engineered)
 delong_test(runs$OriginalTree, runs$EngineeredTree)
@@ -112,17 +112,12 @@ delong_test(runs$OriginalXGB, runs$EngineeredXGB)
 delong_test(runs$OriginalXGB, runs$OriginalXGBTuned)
 delong_test(runs$EngineeredXGB, runs$EngineeredXGBTuned)
 delong_test(runs$Engineered, runs$EngineeredCluster)
-delong_test(runs$EngineeredTree, runs$`Tree EngineeredCluster`)
-delong_test(runs$EngineeredRF, runs$`RF EngineeredCluster`)
-delong_test(runs$EngineeredXGB, runs$`XGB EngineeredCluster`)
 save_plot(plot_roc(runs, "Test ROC curves"))
 save_plot(plot_cm(runs, "Confusion matrices (test, F1-optimal threshold per model)"))
 save_plot(plot_prob_dist(runs, "Predicted probability distributions (test)"))
 
 # Profit Evaluation -----------------------------
-profit_runs <- runs[c("Original", "Engineered", "OriginalTree", "EngineeredTree",
-                      "OriginalRF", "EngineeredRF", "OriginalXGB", "EngineeredXGB")]
+profit_runs <- runs[c("Original", "Engineered")]
 print(profit_table(profit_runs, par.ratios))
-save_plot(plot_profit(profit_runs[grep("^Engineered", names(profit_runs))],
-                      par.ratios, "Profit by threshold (test, engineered features)"))
+save_plot(plot_profit(profit_runs, par.ratios, "Profit by threshold (test)"))
 

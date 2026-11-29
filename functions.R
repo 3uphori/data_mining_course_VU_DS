@@ -148,13 +148,11 @@ bin_rare_split <- function(train, test, cols, threshold) {
   invisible(NULL)
 }
 
-# Selects cols from dt, makes Revenue a factor, applies the train row indices
-# idx and bins rare factor levels. Returns list(train, test). Reusing one idx
-# gives every column setup the same train/test rows.
+# Selects cols from dt, makes Revenue a factor, applies the train row indices idx and bins rare factor levels.
+# Returns list(train, test). Reusing one idx gives every column setup the same train/test rows.
 make_split <- function(dt, cols, idx) {
   model_dt <- as.data.table(dt)[, ..cols]
   model_dt[, Revenue := factor(Revenue, levels = c(FALSE, TRUE))]
-  # NA when no pages were visited; glm would drop those rows
   if ("AvgDurationPerPage" %in% cols) {
     model_dt[is.na(AvgDurationPerPage), AvgDurationPerPage := 0]
   }
@@ -170,13 +168,9 @@ make_split <- function(dt, cols, idx) {
 # Classification tree grown deep, then pruned at the cp with the lowest cross-validated error. 
 fit_tree <- function(train, test, cp = 0.0005, balanced = FALSE,
                      minbucket = 10, maxdepth = 5) {
-  # balanced = TRUE gives equal class priors, which make the splits care about
-  # the rare purchase class but inflate the leaf probabilities (rank them, don't
-  # read them as purchase rates). The default keeps natural probabilities.
+  # Balanced = TRUE gives equal class priors, which make the splits care about the rare purchase class. 
+  # The default keeps natural probabilities.
   parms <- if (balanced) list(prior = c(0.5, 0.5)) else NULL
-  # With natural priors the cross-validated error always picks the root (no tree
-  # beats "always FALSE"), so the tree is not pruned and cp is 0; maxdepth and
-  # minbucket limit its size instead.
   fit <- rpart::rpart(Revenue ~ ., data = train, method = "class",
                       parms = parms,
                       control = rpart::rpart.control(
@@ -194,12 +188,10 @@ fit_tree <- function(train, test, cp = 0.0005, balanced = FALSE,
        prob = as.numeric(predict(fit, newdata = test, type = "prob")[, "TRUE"]))
 }
 
-# Random forest (ranger, multithreaded) with probability outputs at the natural
-# class priors by default. Returns the fit and P(Revenue = TRUE) on test.
+# Random forest with probability outputs at the natural class priors by default.
 fit_rf <- function(train, test, num_trees = 100, threads = par.cores,
                    balanced = FALSE) {
-  # balanced = TRUE: class weights n_neg/n_pos on purchases (priors of 0.5), which
-  # only steer ranger's splits.
+  # balanced = TRUE: class weights n_neg/n_pos on purchases (priors of 0.5).
   # Probabilities are then inflated: rank them (AUC), don't read them as rates.
   w <- if (balanced) c(1, sum(train$Revenue == "FALSE") /
                          sum(train$Revenue == "TRUE")) else NULL
@@ -212,8 +204,7 @@ fit_rf <- function(train, test, num_trees = 100, threads = par.cores,
                                  num.threads = threads)$predictions[, "TRUE"]))
 }
 
-# Simple XGBoost: factors one-hot encoded, fixed shallow trees, natural class
-# priors by default. Returns the fit and P(Revenue = TRUE) on test.
+# Simple XGBoost: factors one-hot encoded, fixed shallow trees, natural class priors by default.
 fit_xgb <- function(train, test, nrounds = par.xgb.rounds, threads = par.cores,
                     balanced = FALSE) {
   # balanced = TRUE: scale_pos_weight n_neg/n_pos (priors of 0.5), which inflates
@@ -236,10 +227,9 @@ fit_xgb <- function(train, test, nrounds = par.xgb.rounds, threads = par.cores,
   list(fit = fit, prob = as.numeric(predict(fit, x_test)))
 }
 
-# CV PR-AUC of one XGBoost parameter set. Takes plain matrices so it can run on
-# parallel workers (DMatrix objects cannot be sent to other processes).
+# CV PR-AUC of one XGBoost parameter set.
 xgb_cv_score <- function(params, x_mat, y_lab, nrounds, nfold, seed) {
-  set.seed(seed)  # same CV folds for every parameter set
+  set.seed(seed)
   cv <- xgboost::xgb.cv(params = params,
                         data = xgboost::xgb.DMatrix(x_mat, label = y_lab),
                         nrounds = nrounds, nfold = nfold, stratified = TRUE,
@@ -247,11 +237,9 @@ xgb_cv_score <- function(params, x_mat, y_lab, nrounds, nfold, seed) {
   tail(as.data.frame(cv$evaluation_log)$test_aucpr_mean, 1)
 }
 
-# Simple XGBoost with the hyperparameters chosen from a grid. Each combination
-# is scored by 5-fold stratified CV PR-AUC on train, in parallel, with the same
-# fixed number of rounds and natural class priors, as in fit_xgb. The best
-# combination is refit on all of train. Returns the fit, P(Revenue = TRUE) on
-# test, the best parameters and the full grid with scores.
+# Simple XGBoost with the hyperparameters chosen from a grid.
+# Each combination is scored by 5-fold stratified CV PR-AUC on train, in parallel, with the same fixed number of rounds and natural class priors, as in fit_xgb.
+# The best combination is refit on the whole train sample.
 fit_xgb_tuned <- function(train, test, nrounds = par.xgb.rounds,
                           threads = par.cores, nfold = 5,
                           grid = as.data.table(expand.grid(
@@ -302,10 +290,8 @@ fit_lr <- function(train, test) {
 }
 
 # Threshold with the highest F1 on out-of-fold predictions of fit_fun(train,
-# test), a function returning list(prob = P(Revenue = TRUE) on test). Only train
-# is used. Natural-scale probabilities are mostly far below 0.5, so a cutoff of
-# 0.5 flags few sessions (high accuracy, low recall and F1); this finds the
-# cutoff that balances precision and recall for each model.
+# test), a function returning list(prob = P(Revenue = TRUE) on test). 
+# Finds the cutoff that balances precision and recall for each model.
 f1_threshold <- function(train, fit_fun, nfold = 5,
                          grid = seq(0.01, 0.99, by = 0.005)) {
   set.seed(par.yyyy)
