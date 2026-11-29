@@ -97,14 +97,15 @@ source("xgb_tuned_eng_model.R")
 source("cluster_model.R")
 
 # Results Comparison ----------------------------
-runs <- list(Original = baseline_run, Engineered = eng_run,
+runs <- c(list(Original = baseline_run, Engineered = eng_run,
              OriginalTree = tree_run, EngineeredTree  = tree_eng_run,
              OriginalRF = rf_run, EngineeredRF = rf_eng_run,
              OriginalXGB = xgb_run, EngineeredXGB = xgb_eng_run,
              OriginalXGBTuned = xgb_tuned_run,
-             EngineeredXGBTuned = xgb_tuned_eng_run,
-             EngineeredCluster = cluster_runs)
+             EngineeredXGBTuned = xgb_tuned_eng_run),
+          cluster_runs)
 print(results_table(runs))
+
 delong_test(runs$Original, runs$Engineered)
 delong_test(runs$OriginalTree, runs$EngineeredTree)
 delong_test(runs$OriginalRF, runs$EngineeredRF)
@@ -112,12 +113,15 @@ delong_test(runs$OriginalXGB, runs$EngineeredXGB)
 delong_test(runs$OriginalXGB, runs$OriginalXGBTuned)
 delong_test(runs$EngineeredXGB, runs$EngineeredXGBTuned)
 delong_test(runs$Engineered, runs$EngineeredCluster)
+
 save_plot(plot_roc(runs, "Test ROC curves"))
 save_plot(plot_cm(runs, "Confusion matrices (test, F1-optimal threshold per model)"))
 save_plot(plot_prob_dist(runs, "Predicted probability distributions (test)"))
 
 # Profit Evaluation -----------------------------
-profit_runs <- runs[c("Original", "Engineered")]
+profit_runs <- runs[c("Original", "Engineered", "OriginalTree", "EngineeredTree",
+                      "OriginalRF", "EngineeredRF", "OriginalXGB", "EngineeredXGB")]
 print(profit_table(profit_runs, par.ratios))
-save_plot(plot_profit(profit_runs, par.ratios, "Profit by threshold (test)"))
+save_plot(plot_profit(profit_runs[grep("^Engineered", names(profit_runs))],
+                      par.ratios, "Profit by threshold (test, engineered features)"))
 
