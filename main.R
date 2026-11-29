@@ -103,7 +103,7 @@ runs <- list(Original = baseline_run, Engineered = eng_run,
              OriginalXGB = xgb_run, EngineeredXGB = xgb_eng_run,
              OriginalXGBTuned = xgb_tuned_run,
              EngineeredXGBTuned = xgb_tuned_eng_run,
-             EngineeredCluster = cluster_run)
+             EngineeredCluster = cluster_runs)
 print(results_table(runs))
 delong_test(runs$Original, runs$Engineered)
 delong_test(runs$OriginalTree, runs$EngineeredTree)
