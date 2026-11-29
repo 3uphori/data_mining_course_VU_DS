@@ -19,6 +19,7 @@ par.rare <- 0.01                   # share of sessions below which a category le
 par.xgb.rounds <- 1000              # boosting rounds for XGBoost
 par.k <- 4                         # number of session clusters (based on literature review)
 par.ratios <- c(2, 5, 10, 20, 50)  # cost:gain ratios for the profit evaluation
+par.resample <- NULL               # no resampling of the training data (main2.R: SMOTEENN)
 
 # Colour palettes used by all charts, edit the hex codes to restyle them
 par.col.cat <- c(
@@ -37,8 +38,8 @@ par.col.grad <- c(
 
 dir.dt <- "online_shoppers_intention.csv"
 dir.cleaned.dt <- "data_cleaned.RData"
-dir.plots <- "graphs"
-dir.create(dir.plots, showWarnings = FALSE)
+dir.plots <- "graphs/main"  # main2.R saves to graphs/main2_smoteenn
+dir.create(dir.plots, showWarnings = FALSE, recursive = TRUE)
 
 # Custom Function Declaration -------------------
 source("functions.R")
@@ -105,6 +106,7 @@ runs <- c(list(Original = baseline_run, Engineered = eng_run,
              EngineeredXGBTuned = xgb_tuned_eng_run),
           cluster_runs)
 print(results_table(runs))
+fwrite(results_table(runs), file.path(dir.plots, "results_table.csv"))
 
 delong_test(runs$Original, runs$Engineered)
 delong_test(runs$OriginalTree, runs$EngineeredTree)
@@ -122,6 +124,7 @@ save_plot(plot_prob_dist(runs, "Predicted probability distributions (test)"))
 profit_runs <- runs[c("Original", "Engineered", "OriginalTree", "EngineeredTree",
                       "OriginalRF", "EngineeredRF", "OriginalXGB", "EngineeredXGB")]
 print(profit_table(profit_runs, par.ratios))
+fwrite(profit_table(profit_runs, par.ratios), file.path(dir.plots, "profit_table.csv"))
 save_plot(plot_profit(profit_runs[grep("^Engineered", names(profit_runs))],
                       par.ratios, "Profit by threshold (test, engineered features)"))
 

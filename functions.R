@@ -165,13 +165,36 @@ make_split <- function(dt, cols, idx) {
   list(train = train, test = test)
 }
 
+# Resampling of the training data -------------------
+# main.R leaves par.resample as NULL (no resampling). main2.R sets it to a
+# function (SMOTEENN). Every fit_* function trains on resample_train(train), so
+# the out-of-fold F1 threshold search resamples inside each fold (no synthetic
+# copies of held-out rows leak into training).
+resample_train <- function(train) {
+  if (!exists("par.resample") || is.null(par.resample)) return(train)
+  par.resample(train)
+}
+
+# A model trained on resampled data sees ~50% purchases instead of ~15%, so its
+# probabilities are too high. This rescales them to the real purchase rate of
+# train (prior correction). Ranking, and so ROC / PR AUC, do not change, but
+# thresholds and profit become comparable with the models of main.R.
+correct_prior <- function(prob, train, train_used) {
+  real <- mean(train$Revenue == "TRUE")
+  used <- mean(train_used$Revenue == "TRUE")
+  if (isTRUE(all.equal(real, used))) return(prob)
+  odds_ratio <- (real / (1 - real)) / (used / (1 - used))
+  odds_ratio * prob / (odds_ratio * prob + 1 - prob)
+}
+
 # Classification tree grown deep, then pruned at the cp with the lowest cross-validated error. 
 fit_tree <- function(train, test, cp = 0.0005, balanced = FALSE,
                      minbucket = 10, maxdepth = 5) {
   # Balanced = TRUE gives equal class priors, which make the splits care about the rare purchase class. 
   # The default keeps natural probabilities.
   parms <- if (balanced) list(prior = c(0.5, 0.5)) else NULL
-  fit <- rpart::rpart(Revenue ~ ., data = train, method = "class",
+  used <- resample_train(train)
+  fit <- rpart::rpart(Revenue ~ ., data = used, method = "class",
                       parms = parms,
                       control = rpart::rpart.control(
                         cp = if (balanced) cp else 0,
@@ -184,8 +207,8 @@ fit_tree <- function(train, test, cp = 0.0005, balanced = FALSE,
     fit <- rpart::prune(fit, cp = best_cp)
   }
   cat("Tree has", sum(fit$frame$var == "<leaf>"), "leaves\n")
-  list(fit = fit,
-       prob = as.numeric(predict(fit, newdata = test, type = "prob")[, "TRUE"]))
+  prob <- as.numeric(predict(fit, newdata = test, type = "prob")[, "TRUE"])
+  list(fit = fit, prob = correct_prior(prob, train, used))
 }
 
 # Random forest with probability outputs at the natural class priors by default.
@@ -193,15 +216,16 @@ fit_rf <- function(train, test, num_trees = 100, threads = par.cores,
                    balanced = FALSE) {
   # balanced = TRUE: class weights n_neg/n_pos on purchases (priors of 0.5).
   # Probabilities are then inflated: rank them (AUC), don't read them as rates.
-  w <- if (balanced) c(1, sum(train$Revenue == "FALSE") /
-                         sum(train$Revenue == "TRUE")) else NULL
-  fit <- ranger::ranger(Revenue ~ ., data = train, num.trees = num_trees,
+  used <- resample_train(train)
+  w <- if (balanced) c(1, sum(used$Revenue == "FALSE") /
+                         sum(used$Revenue == "TRUE")) else NULL
+  fit <- ranger::ranger(Revenue ~ ., data = used, num.trees = num_trees,
                         probability = TRUE, importance = "impurity",
                         class.weights = w,
                         num.threads = threads, seed = par.yyyy)
-  list(fit = fit,
-       prob = as.numeric(predict(fit, data = test,
-                                 num.threads = threads)$predictions[, "TRUE"]))
+  prob <- as.numeric(predict(fit, data = test,
+                             num.threads = threads)$predictions[, "TRUE"])
+  list(fit = fit, prob = correct_prior(prob, train, used))
 }
 
 # Simple XGBoost: factors one-hot encoded, fixed shallow trees, natural class priors by default.
@@ -210,13 +234,14 @@ fit_xgb <- function(train, test, nrounds = par.xgb.rounds, threads = par.cores,
   # balanced = TRUE: scale_pos_weight n_neg/n_pos (priors of 0.5), which inflates
   # the probabilities.
   # Probabilities are then inflated: rank them (AUC), don't read them as rates.
-  spw <- if (balanced) sum(train$Revenue == "FALSE") /
-    sum(train$Revenue == "TRUE") else 1
+  used <- resample_train(train)
+  spw <- if (balanced) sum(used$Revenue == "FALSE") /
+    sum(used$Revenue == "TRUE") else 1
   mm <- function(d) model.matrix(~ . - 1, data = d[, !"Revenue"])
-  x_train <- mm(train)
+  x_train <- mm(used)
   x_test <- mm(test)
   d_train <- xgboost::xgb.DMatrix(x_train,
-                                  label = as.numeric(train$Revenue == "TRUE"))
+                                  label = as.numeric(used$Revenue == "TRUE"))
   fit <- xgboost::xgb.train(
     params = list(objective = "binary:logistic", eval_metric = "auc",
                   max_depth = 3, eta = 0.1, subsample = 0.8,
@@ -224,7 +249,7 @@ fit_xgb <- function(train, test, nrounds = par.xgb.rounds, threads = par.cores,
                   nthread = threads, seed = par.yyyy),
     data = d_train, nrounds = nrounds, verbose = 0
   )
-  list(fit = fit, prob = as.numeric(predict(fit, x_test)))
+  list(fit = fit, prob = correct_prior(as.numeric(predict(fit, x_test)), train, used))
 }
 
 # CV PR-AUC of one XGBoost parameter set.
@@ -273,20 +298,25 @@ fit_xgb_tuned <- function(train, test, nrounds = par.xgb.rounds,
   cat("XGB best CV PR-AUC", round(best$cv_aucpr, 4), "
 ")
 
+  # The grid search above uses the real train; only the final refit uses the
+  # resampled one (CV on synthetic rows would give optimistic scores).
+  used <- resample_train(train)
   fit <- xgboost::xgb.train(
     params = make_params(best, nthread = threads),
-    data = xgboost::xgb.DMatrix(x_train, label = y_train),
+    data = xgboost::xgb.DMatrix(mm(used), label = as.numeric(used$Revenue == "TRUE")),
     nrounds = nrounds, verbose = 0
   )
-  list(fit = fit, prob = as.numeric(predict(fit, mm(test))),
+  prob <- as.numeric(predict(fit, mm(test)))
+  list(fit = fit, prob = correct_prior(prob, train, used),
        best = best, grid = grid)
 }
 
 # Logistic regression with the same interface as the fit_* functions.
 fit_lr <- function(train, test) {
-  fit <- glm(Revenue ~ ., data = train, family = binomial())
-  list(fit = fit, prob = as.numeric(predict(fit, newdata = test,
-                                            type = "response")))
+  used <- resample_train(train)
+  fit <- glm(Revenue ~ ., data = used, family = binomial())
+  prob <- as.numeric(predict(fit, newdata = test, type = "response"))
+  list(fit = fit, prob = correct_prior(prob, train, used))
 }
 
 # Threshold with the highest F1 on out-of-fold predictions of fit_fun(train,
@@ -373,18 +403,23 @@ delong_test <- function(run_a, run_b) {
   invisible(p)
 }
 
+# One colour per run: the project palette, or a generated one for more runs.
+run_colours <- function(n) {
+  if (n <= length(par.col.cat)) par.col.cat[seq_len(n)] else grDevices::hcl.colors(n, "Dark 3")
+}
+
 # ROC curves of several runs in one plot.
 plot_roc <- function(runs, title) {
-  roc_dt <- rbindlist(lapply(runs, function(r) data.table(
-    model = r$label,
-    fpr = 1 - r$roc$specificities,
-    tpr = r$roc$sensitivities
+  roc_dt <- rbindlist(lapply(names(runs), function(m) data.table(
+    model = m,
+    fpr = 1 - runs[[m]]$roc$specificities,
+    tpr = runs[[m]]$roc$sensitivities
   )))
   roc_dt[, model := factor(model, levels = names(runs))]
   ggplot(roc_dt, aes(x = fpr, y = tpr, colour = model)) +
     geom_line(linewidth = 0.8) +
     geom_abline(slope = 1, intercept = 0, linetype = "dashed", colour = "grey40") +
-    scale_colour_manual(values = setNames(par.col.cat[seq_along(runs)], names(runs))) +
+    scale_colour_manual(values = setNames(run_colours(length(runs)), names(runs))) +
     coord_equal() +
     labs(title = title, x = "False positive rate", y = "True positive rate",
          colour = NULL) +
@@ -393,9 +428,9 @@ plot_roc <- function(runs, title) {
 
 # Confusion matrices of several runs, one panel each.
 plot_cm <- function(runs, title) {
-  cm_long <- rbindlist(lapply(runs, function(r) {
-    out <- as.data.table(r$cm)
-    out[, model := r$label]
+  cm_long <- rbindlist(lapply(names(runs), function(m) {
+    out <- as.data.table(runs[[m]]$cm)
+    out[, model := m]
     out
   }))
   cm_long[, model := factor(model, levels = names(runs))]
@@ -410,10 +445,10 @@ plot_cm <- function(runs, title) {
 
 # Predicted probability distribution per run, one panel each, split by actual class.
 plot_prob_dist <- function(runs, title, threshold = 0.5) {
-  prob_dt <- rbindlist(lapply(runs, function(r) data.table(
-    model = r$label,
-    prob = r$prob,
-    actual = factor(r$roc$response, levels = c(FALSE, TRUE),
+  prob_dt <- rbindlist(lapply(names(runs), function(m) data.table(
+    model = m,
+    prob = runs[[m]]$prob,
+    actual = factor(runs[[m]]$roc$response, levels = c(FALSE, TRUE),
                     labels = c("No purchase", "Purchase"))
   )))
   prob_dt[, model := factor(model, levels = names(runs))]
@@ -463,7 +498,7 @@ plot_profit <- function(runs, ratios, title) {
     geom_hline(yintercept = 0, colour = "grey70") +
     geom_vline(data = unique(curve_dt[, .(ratio, cost)]), aes(xintercept = cost),
                linetype = "dotted") +
-    scale_colour_manual(values = par.col.cat) +
+    scale_colour_manual(values = run_colours(length(runs))) +
     facet_wrap(~ ratio, scales = "free_y") +
     labs(title = title, x = "Threshold",
          y = "Expected profit per 1000 sessions", colour = NULL) +

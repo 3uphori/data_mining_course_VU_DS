@@ -5,9 +5,9 @@ source("oversampling.R")
 
 train <- split.eng$train
 set.seed(par.yyyy)
-train.smote <- repair_engineered(oversample(train, method = "smote"))
+train.smote <- oversample(train, method = "smote")
 set.seed(par.yyyy)
-train.smoteenn <- repair_engineered(oversample(train, method = "smoteenn"))
+train.smoteenn <- oversample(train, method = "smoteenn")
 
 sets <- list(Original = train, SMOTE = train.smote, SMOTEENN = train.smoteenn)
 all_sets <- rbindlist(sets, idcol = "Dataset")

@@ -3,8 +3,8 @@ train <- split.original$train
 test  <- split.original$test
 
 # --- 2) Logistic regression --------------------------------------------------
-fit <- glm(Revenue ~ ., data = train, family = binomial())
-test_prob <- predict(fit, newdata = test, type = "response")
+lr <- fit_lr(train, test)
+test_prob <- lr$prob
 
 # Cutoff with the best F1, chosen on train (out-of-fold)
 th <- f1_threshold(train, fit_lr)
