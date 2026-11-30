@@ -128,7 +128,7 @@ save_plot(plot_prob_dist(runs, "Predicted probability distributions (test)"))
 
 # Profit Evaluation -----------------------------
 profit_runs <- runs[c("Original", "Engineered", "OriginalTree", "EngineeredTree",
-                      "OriginalRF", "EngineeredRF", "OriginalXGB", "EngineeredXGB")]
+                      "OriginalRF", "EngineeredRF", "OriginalXGB", "EngineeredXGB","OriginalSVM","EngineeredSVM")]
 print(profit_table(profit_runs, par.ratios))
 fwrite(profit_table(profit_runs, par.ratios), file.path(dir.plots, "profit_table.csv"))
 save_plot(plot_profit(profit_runs[grep("^Engineered", names(profit_runs))],

@@ -53,10 +53,10 @@ print(sort(svm$fit$W[1, ], decreasing = TRUE))   # coefficients (last = Bias)
 th <- f1_threshold(train, fit_best)
 
 # --- 3) Evaluation (test set, threshold tuned for F1 on train) ---------------
-svm_run <- evaluate(test$Revenue == "TRUE", svm$prob, "SVM Standard",
+svm_run <- evaluate(test$Revenue == "TRUE", svm$prob, "SVM Original",
   threshold = th)
 print(svm_run$metrics)
 print(svm_run$cm)
-print(plot_prob_dist(list("SVM Standard" = svm_run),
-                     "Predicted probability distribution (SVM Standard, test)",
+print(plot_prob_dist(list("SVM Original" = svm_run),
+                     "Predicted probability distribution (SVM Original, test)",
                      threshold = th))
