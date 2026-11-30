@@ -7,6 +7,7 @@ library(GGally)
 library(corrplot)
 library(ranger)
 library(xgboost)
+library(LiblineaR)
 
 # Global Parameter Declaration ------------------
 par.yyyy <- 2025
@@ -96,6 +97,8 @@ source("xgb_eng_model.R")
 source("xgb_tuned_model.R")
 source("xgb_tuned_eng_model.R")
 source("cluster_model.R")
+source("svm_model.R")
+source("svm_eng_model.R")
 
 # Results Comparison ----------------------------
 runs <- c(list(Original = baseline_run, Engineered = eng_run,
@@ -103,7 +106,9 @@ runs <- c(list(Original = baseline_run, Engineered = eng_run,
              OriginalRF = rf_run, EngineeredRF = rf_eng_run,
              OriginalXGB = xgb_run, EngineeredXGB = xgb_eng_run,
              OriginalXGBTuned = xgb_tuned_run,
-             EngineeredXGBTuned = xgb_tuned_eng_run),
+             EngineeredXGBTuned = xgb_tuned_eng_run,
+             OriginalSVM = svm_run,
+             EngineeredSVM = svm_eng_run),
           cluster_runs)
 print(results_table(runs))
 fwrite(results_table(runs), file.path(dir.plots, "results_table.csv"))
@@ -115,6 +120,7 @@ delong_test(runs$OriginalXGB, runs$EngineeredXGB)
 delong_test(runs$OriginalXGB, runs$OriginalXGBTuned)
 delong_test(runs$EngineeredXGB, runs$EngineeredXGBTuned)
 delong_test(runs$Engineered, runs$EngineeredCluster)
+delong_test(runs$OriginalSVM, runs$EngineeredSVM)
 
 save_plot(plot_roc(runs, "Test ROC curves"))
 save_plot(plot_cm(runs, "Confusion matrices (test, F1-optimal threshold per model)"))
