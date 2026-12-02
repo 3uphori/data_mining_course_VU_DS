@@ -96,9 +96,10 @@ source("xgb_model.R")
 source("xgb_eng_model.R")
 source("xgb_tuned_model.R")
 source("xgb_tuned_eng_model.R")
-source("cluster_model.R")
 source("svm_model.R")
 source("svm_eng_model.R")
+source("cluster_model.R")
+
 
 # Results Comparison ----------------------------
 runs <- c(list(Original = baseline_run, Engineered = eng_run,

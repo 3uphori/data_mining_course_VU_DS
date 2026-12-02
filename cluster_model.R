@@ -40,7 +40,8 @@ cluster_fits <- list(
   "EngineeredCluster" = fit_lr,
   "Tree EngineeredCluster" = fit_tree,
   "RF EngineeredCluster" = function(tr, te) fit_rf(tr, te, num_trees = par.trees),
-  "XGB EngineeredCluster" = fit_xgb
+  "XGB EngineeredCluster" = fit_xgb,
+  "SVM EngineeredCluster" = function(tr, te) fit_svm(tr, te, cost = best_cost_eng)
 )
 cluster_runs <- lapply(names(cluster_fits), function(m) {
   prob <- cluster_fits[[m]](train, test)$prob

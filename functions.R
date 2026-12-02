@@ -252,6 +252,30 @@ fit_xgb <- function(train, test, nrounds = par.xgb.rounds, threads = par.cores,
   list(fit = fit, prob = correct_prior(as.numeric(predict(fit, x_test)), train, used))
 }
 
+# Linear SVM (with standard scaling)
+
+fit_svm <- function(train, test, cost = 1,
+                    balanced = !exists("par.resample") || is.null(par.resample)) {
+  used <- resample_train(train)
+  mm <- function(d) model.matrix(~ . - 1, data = as.data.frame(d[, !"Revenue"]))
+  x_train <- mm(used)
+  x_test  <- mm(test)[, colnames(x_train), drop = FALSE]
+
+  mu <- colMeans(x_train); sdv <- apply(x_train, 2, sd); sdv[sdv == 0] <- 1
+  sc <- function(x) sweep(sweep(x, 2, mu, "-"), 2, sdv, "/")
+
+  w <- if (balanced) c("FALSE" = 1, "TRUE" = sum(used$Revenue == "FALSE") /
+                                             sum(used$Revenue == "TRUE")) else NULL
+  fit <- LiblineaR(sc(x_train), used$Revenue, type = 1, cost = cost,
+                   bias = 1, wi = w)
+
+  # Binary case: only the first column is informative, its sign refers to
+  # the first class in fit$ClassNames.
+  ds <- predict(fit, sc(x_test), decisionValues = TRUE)$decisionValues[, 1]
+  s  <- if (fit$ClassNames[1] == "TRUE") ds else -ds
+  list(fit = fit, prob = correct_prior(plogis(s), train, used))
+}
+
 # CV PR-AUC of one XGBoost parameter set.
 xgb_cv_score <- function(params, x_mat, y_lab, nrounds, nfold, seed) {
   set.seed(seed)
