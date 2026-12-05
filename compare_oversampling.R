@@ -20,7 +20,6 @@ train.smote <- oversample(cmp.train, method = "smote")
 set.seed(par.yyyy)
 train.smoteenn <- oversample(cmp.train, method = "smoteenn")
 
-# Logistic regression. 
 fit_logistic <- function(train, balanced = FALSE) {
   ratio <- sum(train$Revenue == "FALSE") / sum(train$Revenue == "TRUE")
   case_weights <- if (balanced) ifelse(train$Revenue == "TRUE", ratio, 1)
@@ -48,28 +47,27 @@ y <- cmp.test$Revenue == "TRUE"
 comparison <- list()
 for (model in names(models)) {
   fit <- models[[model]]
-  runs <- list(
+  cmp_runs <- list(
     Original = evaluate(y, fit(cmp.train), "Original"),
     Weighted = evaluate(y, fit(cmp.train, balanced = TRUE), "Weighted"),
     SMOTE    = evaluate(y, fit(train.smote), "SMOTE"),
     SMOTEENN = evaluate(y, fit(train.smoteenn), "SMOTEENN")
   )
-  save_plot(plot_roc(runs, paste(model, "- ROC curves by imbalance method (engineered features, test)")))
+  save_plot(plot_roc(cmp_runs, paste(model, "- ROC curves by imbalance method (engineered features, test)")))
 
   for (method in c("Weighted", "SMOTE", "SMOTEENN")) {
     comparison[[length(comparison) + 1]] <- data.table(
       model = model,
       method = method,
-      auc_original = runs$Original$metrics$roc_auc,
-      auc_method = runs[[method]]$metrics$roc_auc,
-      p_value = delong_test(runs$Original, runs[[method]])
+      auc_original = cmp_runs$Original$metrics$roc_auc,
+      auc_method = cmp_runs[[method]]$metrics$roc_auc,
+      p_value = delong_test(cmp_runs$Original, cmp_runs[[method]])
     )
   }
 }
 comparison <- rbindlist(comparison)
 
 # Effect of each method on each model, compared with Original.
-# 12 tests without a correction for multiple testing
 comparison[, change := auc_method - auc_original]
 comparison[, result := fifelse(p_value >= alpha, "no significant change",
                                fifelse(change > 0, "improved", "harmed"))]
@@ -80,8 +78,7 @@ print(comparison[, .(model, method,
                      p_value = signif(p_value, 3),
                      result)])
 
-# Winner: the method that significantly improves the most models without
-# significantly harming any; ties are broken by the mean AUC change.
+# Winner: most significant improvements with no significant harm. Ties resolved by mean AUC change
 summary_by_method <- comparison[, .(improved = sum(result == "improved"),
                                     harmed = sum(result == "harmed"),
                                     mean_change = round(mean(change), 4)),

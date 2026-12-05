@@ -1,4 +1,4 @@
-# Inspecting dt -----------------------------------
+# Inspecting Data ---------------------------------
 print(dim(dt))
 print(head(dt))
 print(summary(dt))
@@ -15,10 +15,10 @@ setnames(dt, trimws(names(dt)))
 # Handling Duplicates -------------------------------
 # No session ID exists, so duplicates may also be distinct identical sessions
 cat("Duplicated rows:", sum(duplicated(dt)), "\n")
-dt[duplicated(dt) == TRUE]
+print(dt[duplicated(dt)])
 
 # Checking Missing Observations ---------------------
-colSums(is.na(dt))
+print(colSums(is.na(dt)))
 
 # Converting Variable Types -------------------------
 # Month uses "June" while all other months are abbreviated
@@ -28,6 +28,6 @@ dt[, Month := droplevels(factor(Month, levels = month.abb))]
 fct_cols <- c("OperatingSystems", "Browser", "Region", "TrafficType", "VisitorType")
 dt[, (fct_cols) := lapply(.SD, as.factor), .SDcols = fct_cols]
 
-# Saving Cleaned dtset ----------------------------
+# Saving Cleaned Dataset --------------------------
 save(dt, file = file.path(dir.cleaned.dt))
 rm(chr_cols, fct_cols)

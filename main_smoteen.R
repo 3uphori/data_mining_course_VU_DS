@@ -1,30 +1,23 @@
-# main2.R: same as main.R, but every model is trained on SMOTEENN-resampled
-# training data. Compare its output (graphs/main2_smoteenn) with main.R's
-# (graphs/main). The test set is never resampled.
-# How: par.resample is set below; every fit_* function in functions.R calls
-# resample_train() on its training data, also inside the F1-threshold folds,
-# and rescales the probabilities to the real purchase rate (correct_prior()).
+# Same as main.R, but every model trains on SMOTEENN-resampled training data
+# (par.resample). The test set is never resampled.
 
 # Library Loading -------------------------------
 library(data.table)
 library(ggplot2)
 library(scales)
 library(patchwork)
-library(GGally)
-library(corrplot)
 library(ranger)
 library(xgboost)
 library(LiblineaR)
 
 # Global Parameter Declaration ------------------
 par.yyyy <- 2025
-par.boot <- 1000                   # boot samples
 par.cores <- 4
 par.trees <- 1000                  # trees per random forest
 par.cor <- 0.4                     # |r| above which a correlation counts as high
 par.vif <- 5                       # VIF above which multicollinearity counts as high
 par.rare <- 0.01                   # share of sessions below which a category level is binned
-par.xgb.rounds <- 1000              # boosting rounds for XGBoost
+par.xgb.rounds <- 1000             # boosting rounds for XGBoost
 par.k <- 4                         # number of session clusters (based on literature review)
 par.ratios <- c(2, 5, 10, 20, 50)  # cost:gain ratios for the profit evaluation
 par.resample <- function(train) {  # SMOTEENN on every training set (oversampling.R)
@@ -57,8 +50,7 @@ source("functions.R")
 source("oversampling.R")
 
 # Dataset sourcing ------------------------------
-original_data_copy <- fread(dir.dt)
-dt <- copy(original_data_copy)
+dt <- fread(dir.dt)
 
 # Data Cleaning ---------------------------------
 source("data_cleaning.R")
@@ -67,8 +59,7 @@ source("data_cleaning.R")
 source("feature_engineering.R")
 
 # Exploratory Data Analysis ---------------------
-# Skipped: resampling does not change the EDA, see main.R (graphs/main).
-# source("eda.R")
+# Skipped: resampling does not change the EDA, see main.R
 
 # Model Setup -----------------------------------
 # Original columns only
@@ -98,7 +89,6 @@ split.original <- make_split(dt, cols.original, split.idx)
 split.eng <- make_split(dt, cols.eng, split.idx)
 
 # Model Building --------------------------------
-
 source("baseline_model.R")
 source("baseline_eng_model.R")
 source("tree_model.R")
@@ -110,9 +100,8 @@ source("xgb_eng_model.R")
 source("xgb_tuned_model.R")
 source("xgb_tuned_eng_model.R")
 source("svm_model.R")
-source ("svm_eng_model.R")
+source("svm_eng_model.R")
 source("cluster_model.R")
-
 
 # Results Comparison ----------------------------
 runs <- c(list(Original = baseline_run, Engineered = eng_run,
@@ -142,9 +131,10 @@ save_plot(plot_prob_dist(runs, "Predicted probability distributions (test)"))
 
 # Profit Evaluation -----------------------------
 profit_runs <- runs[c("Original", "Engineered", "OriginalTree", "EngineeredTree",
-                      "OriginalRF", "EngineeredRF", "OriginalXGB", "EngineeredXGB","OriginalSVM","EngineeredSVM")]
+                      "OriginalRF", "EngineeredRF", "OriginalXGB", "EngineeredXGB",
+                      "OriginalSVM", "EngineeredSVM")]
 print(profit_table(profit_runs, par.ratios))
-#fwrite(profit_table(profit_runs, par.ratios), file.path(dir.plots, "profit_table.csv"))
+fwrite(profit_table(profit_runs, par.ratios), file.path(dir.plots, "profit_table.csv"))
 save_plot(plot_profit(profit_runs[grep("^Engineered", names(profit_runs))],
                       par.ratios, "Profit by threshold (test, engineered features)"))
 

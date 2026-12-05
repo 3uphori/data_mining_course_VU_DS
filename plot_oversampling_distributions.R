@@ -1,6 +1,5 @@
-# Plots every engineered variable's distribution for the original, SMOTE and
-# SMOTEENN training sets, to check what oversampling does to each variable.
-# Needs main.R run down to "Model Setup" (split.eng and the colour palette).
+# Engineered variable distributions: original vs SMOTE vs SMOTEENN train sets.
+# Needs main.R run down to "Model Setup".
 source("oversampling.R")
 
 train <- split.eng$train
@@ -22,8 +21,7 @@ cat_vars <- vars[sapply(all_sets[, ..vars], is.factor)]
 num_vars <- setdiff(vars, cat_vars)
 set_cols <- setNames(par.col.cat[seq_along(sets)], names(sets))
 
-# One row per variable, with one panel per dataset (Original | SMOTE | SMOTEENN).
-# Panels of a variable share the y axis, so heights are directly comparable.
+# One row per variable, one panel per dataset, shared y axis
 dataset_panels <- function(p) {
   p + facet_wrap(~ Dataset, nrow = 1) +
     scale_fill_manual(values = set_cols, guide = "none") +
@@ -55,7 +53,7 @@ plot_num_variable <- function(dt, col) {
   dataset_panels(p)
 }
 
-# Stacks up to per_page variables (one row each) into one figure.
+# Stacks up to per_page variables into one figure
 plot_variables <- function(dt, cols, plot_one, title) {
   wrap_plots(lapply(cols, function(col) plot_one(dt, col)), ncol = 1) +
     plot_annotation(title = title)

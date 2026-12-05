@@ -2,8 +2,6 @@
 train <- split.eng$train
 test  <- split.eng$test
 
-
-
 # --- 1) Cost C chosen by out-of-fold AUC -------------------------------------
 cv_auc <- function(cost, nfold = 5) {
   set.seed(par.yyyy)
@@ -20,7 +18,7 @@ cv_res <- data.frame(cost = costs, cv_auc = sapply(costs, cv_auc))
 print(cv_res)
 best_cost_eng <- cv_res$cost[which.max(cv_res$cv_auc)]
 
-fit_best <- function(tr, te) fit_svm(tr, te, cost = best_cost)
+fit_best <- function(tr, te) fit_svm(tr, te, cost = best_cost_eng)
 svm <- fit_best(train, test)
 print(sort(svm$fit$W[1, ], decreasing = TRUE))   # coefficients (last = Bias)
 

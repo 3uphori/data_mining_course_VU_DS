@@ -1,14 +1,8 @@
-# Oversampling helper: oversample(train) returns an oversampled copy of train.
-# Use it on the training set only, never on the test set.
-# Two methods are implemented:
-# -  method = "smote"     SMOTE (smotefamily::SMOTE): adds synthetic purchases
-#                         until the classes are roughly equal.
-# -  method = "smoteenn"  SMOTE, then Edited Nearest Neighbours: drops every row
-#                         whose nearest neighbours mostly have the other class.
-# Call set.seed() before oversample() to make the result reproducible.
+# Oversampling helper with oversample(train) returning an oversampled copy of train.
+# to be used with set.seed() to make the result reproducible.
 
-# install.packages("smotefamily")
-# install.packages("class")  # ships with R, usually already installed
+# smote:    synthetic purchases until the classes are roughly equal
+# smoteenn: SMOTE, then drops rows whose nearest neighbours mostly have the other class
 
 oversample <- function(train, target = "Revenue", method = c("smote", "smoteenn"),
                        k = 5, enn_k = 3) {
@@ -28,8 +22,7 @@ oversample <- function(train, target = "Revenue", method = c("smote", "smoteenn"
   numeric_cols <- setdiff(names(features), c(factor_cols, binary_cols))
   factor_levels <- lapply(features[, ..factor_cols], levels)
 
-  # SMOTE only works on numbers: one 0/1 column per factor level,
-  # binary columns as 0/1, everything else as is.
+  # SMOTE needs numbers: one 0/1 dummy per factor level
   mat <- do.call(cbind, lapply(names(features), function(col) {
     if (col %in% factor_cols) {
       dummies <- sapply(factor_levels[[col]], function(l) as.numeric(features[[col]] == l))
@@ -42,8 +35,7 @@ oversample <- function(train, target = "Revenue", method = c("smote", "smoteenn"
     }
   }))
 
-  # Standardise numeric columns so the large values (durations) don't decide
-  # which rows count as neighbours. The 0/1 columns are left alone
+  # Standardise numeric columns so large values don't dominate the distances
   center <- setNames(rep(0, ncol(mat)), colnames(mat))
   spread <- setNames(rep(1, ncol(mat)), colnames(mat))
   center[numeric_cols] <- colMeans(mat[, numeric_cols, drop = FALSE])
@@ -69,8 +61,7 @@ oversample <- function(train, target = "Revenue", method = c("smote", "smoteenn"
   # back to the original scale
   new_mat <- sweep(sweep(new_mat, 2, spread, "*"), 2, center, "+")
 
-  # Back to the original column types. A synthetic factor value takes the level
-  # with the highest dummy value, i.e. the category of one of its two parents.
+  # Back to the original column types; factors take the highest dummy
   result <- as.data.table(lapply(names(features), function(col) {
     if (col %in% factor_cols) {
       dummy_cols <- paste0(col, "=", factor_levels[[col]])

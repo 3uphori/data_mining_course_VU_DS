@@ -3,3 +3,5 @@
 .RData
 .Ruserdata
 graphs/
+Rplots.pdf
+data_cleaned.RData

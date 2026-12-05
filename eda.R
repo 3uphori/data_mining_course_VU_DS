@@ -1,6 +1,5 @@
 # Feature Groups ----------------------------------
 
-# main.R supplies cleaned, engineered dt. Do not reload the cleaned snapshot.
 pct_cols <- grep("_pct$", names(dt), value = TRUE)
 
 # Descriptive Statistics ---------------------------
@@ -186,8 +185,7 @@ save_plot(plot_qq_by_revenue(
 
 # Log-Transformed Distributions by Revenue ---------
 
-# Copies change the original plotting columns only; dt retains raw values
-# and the separately named _Log1p features created for modeling.
+# Log-transformed copy for plotting; dt keeps raw values
 log_cols <- c("Administrative", "Informational", "ProductRelated",
               "Administrative_Duration", "Informational_Duration",
               "ProductRelated_Duration", "PageValues")
@@ -255,7 +253,7 @@ save_plot(plot_share_by_revenue(
 
 # Non-Zero Distributions by Revenue ----------------
 
-# Each variable retains its own positive observations; dt is unchanged.
+# Zeros set to NA per variable on a copy of dt
 dt_nz <- copy(dt)
 dt_nz[, (log_cols) := lapply(.SD, function(x) fifelse(x > 0, log1p(x), NA_real_)),
       .SDcols = log_cols]
@@ -353,7 +351,6 @@ save_plot(plot_by_revenue(
 ) & theme(axis.title.y = element_blank(),
           axis.text.y = element_blank()))
 
-# Use the log features already created by feature_engineering.R.
 save_plot(plot_by_revenue(
   dt, total_log_col_vec,
   geom_histogram(bins = 30, na.rm = TRUE),
@@ -373,8 +370,6 @@ save_plot(plot_share_by_revenue(
   "Purchase Rate by Session Totals, log(1 + x)"
 ))
 
-# Undefined averages are omitted separately for each variable.
-# Zero durations remain included when the corresponding page count is positive.
 save_plot(plot_by_revenue(
   dt, avg_col_vec,
   geom_histogram(bins = 30, na.rm = TRUE),
@@ -394,19 +389,12 @@ save_plot(plot_share_by_revenue(
   "Purchase Rate by Average Duration per Page"
 ))
 
-# Month and its derived indicators are included in summaries and plots above.
-
 # Pairwise Plots -----------------------------------
-
-# Exclude appended log versions from matrices to avoid repeating the same
-# transformed features. Numeric summaries above still include all features.
-pair_cols <- setdiff(num_cols, grep("_Log1p$", names(dt), value = TRUE))
-#save_plot(plot_pairs(dt, pair_cols, "Pairwise Plots"))
-#save_plot(plot_pairs(dt_log, pair_cols, "Pairwise Plots, selected columns log(1 + x)"))
-#save_plot(plot_pairs(dt_nz, pair_cols, "Pairwise Plots, selected columns non-zero and log(1 + x)"))
 
 # Correlation Matrix -------------------------------
 
+# _Log1p copies excluded to avoid repeating the same features
+pair_cols <- setdiff(num_cols, grep("_Log1p$", names(dt), value = TRUE))
 cor_vars <- c(pair_cols, "Revenue")
 # Undefined average durations are omitted pair by pair.
 cor_mat <- cor(dt[, lapply(.SD, as.numeric), .SDcols = cor_vars],

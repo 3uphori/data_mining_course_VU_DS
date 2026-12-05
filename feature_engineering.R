@@ -29,8 +29,7 @@ dt[, HasPageValues := PageValues > 0]
 
 # Page Category Shares ----------------------------
 
-# Preserve the existing _pct names and zero-total convention.
-# Shares are proportions between 0 and 1. Missing totals remain NA.
+# Shares in [0, 1], 0 when the total is 0
 for (cols in list(count_cols, duration_cols)) {
   total <- rowSums(dt[, ..cols])
   dt[, paste0(cols, "_pct") := lapply(.SD, function(x) {
@@ -43,7 +42,7 @@ setcolorder(dt, pct_cols, after = "ProductRelated_Duration")
 
 # Average Duration per Page ------------------------
 
-# Undefined averages remain NA when there are no pages.
+# NA when there are no pages
 for (i in seq_along(count_cols)) {
   dt[, (paste0(count_cols[i], "_AvgDuration")) :=
        fifelse(get(count_cols[i]) > 0,
@@ -56,7 +55,6 @@ dt[, AvgDurationPerPage := fifelse(
 
 # Log Transformations -----------------------------
 
-# Add modeling features without replacing the original values.
 log_feature_cols <- c(count_cols, duration_cols,
                       "TotalPages", "TotalPageDuration", "PageValues")
 for (col in log_feature_cols) {

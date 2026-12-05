@@ -3,24 +3,21 @@ library(data.table)
 library(ggplot2)
 library(scales)
 library(patchwork)
-library(GGally)
-library(corrplot)
 library(ranger)
 library(xgboost)
 library(LiblineaR)
 
 # Global Parameter Declaration ------------------
 par.yyyy <- 2025
-par.boot <- 1000                   # boot samples
 par.cores <- 4
 par.trees <- 1000                  # trees per random forest
 par.cor <- 0.4                     # |r| above which a correlation counts as high
 par.vif <- 5                       # VIF above which multicollinearity counts as high
 par.rare <- 0.01                   # share of sessions below which a category level is binned
-par.xgb.rounds <- 1000              # boosting rounds for XGBoost
+par.xgb.rounds <- 1000             # boosting rounds for XGBoost
 par.k <- 4                         # number of session clusters (based on literature review)
 par.ratios <- c(2, 5, 10, 20, 50)  # cost:gain ratios for the profit evaluation
-par.resample <- NULL               # no resampling of the training data (main2.R: SMOTEENN)
+par.resample <- NULL               # no resampling of the training data
 
 # Colour palettes used by all charts, edit the hex codes to restyle them
 par.col.cat <- c(
@@ -39,15 +36,14 @@ par.col.grad <- c(
 
 dir.dt <- "online_shoppers_intention.csv"
 dir.cleaned.dt <- "data_cleaned.RData"
-dir.plots <- "graphs/main"  # main2.R saves to graphs/main2_smoteenn
+dir.plots <- "graphs/main"
 dir.create(dir.plots, showWarnings = FALSE, recursive = TRUE)
 
 # Custom Function Declaration -------------------
 source("functions.R")
 
 # Dataset sourcing ------------------------------
-original_data_copy <- fread(dir.dt)
-dt <- copy(original_data_copy)
+dt <- fread(dir.dt)
 
 # Data Cleaning ---------------------------------
 source("data_cleaning.R")
@@ -100,7 +96,6 @@ source("svm_model.R")
 source("svm_eng_model.R")
 source("cluster_model.R")
 
-
 # Results Comparison ----------------------------
 runs <- c(list(Original = baseline_run, Engineered = eng_run,
              OriginalTree = tree_run, EngineeredTree  = tree_eng_run,
@@ -129,7 +124,8 @@ save_plot(plot_prob_dist(runs, "Predicted probability distributions (test)"))
 
 # Profit Evaluation -----------------------------
 profit_runs <- runs[c("Original", "Engineered", "OriginalTree", "EngineeredTree",
-                      "OriginalRF", "EngineeredRF", "OriginalXGB", "EngineeredXGB","OriginalSVM","EngineeredSVM")]
+                      "OriginalRF", "EngineeredRF", "OriginalXGB", "EngineeredXGB",
+                      "OriginalSVM", "EngineeredSVM")]
 print(profit_table(profit_runs, par.ratios))
 fwrite(profit_table(profit_runs, par.ratios), file.path(dir.plots, "profit_table.csv"))
 save_plot(plot_profit(profit_runs[grep("^Engineered", names(profit_runs))],
