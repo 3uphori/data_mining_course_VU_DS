@@ -224,9 +224,8 @@ fit_xgb <- function(train, test, nrounds = par.xgb.rounds, threads = par.cores,
   list(fit = fit, prob = correct_prior(as.numeric(predict(fit, x_test)), train, used))
 }
 
-# Linear SVM on standardised features; class-weighted unless resampling.
-fit_svm <- function(train, test, cost = 1,
-                    balanced = !exists("par.resample") || is.null(par.resample)) {
+# Linear SVM on standardised features
+fit_svm <- function(train, test, cost = 1, balanced = FALSE) {
   used <- resample_train(train)
   mm <- function(d) model.matrix(~ . - 1, data = as.data.frame(d[, !"Revenue"]))
   x_train <- mm(used)

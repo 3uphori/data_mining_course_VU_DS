@@ -15,7 +15,7 @@ par.cor <- 0.4                     # |r| above which a correlation counts as hig
 par.vif <- 5                       # VIF above which multicollinearity counts as high
 par.rare <- 0.01                   # share of sessions below which a category level is binned
 par.xgb.rounds <- 1000             # boosting rounds for XGBoost
-par.k <- 4                         # number of session clusters (based on literature review)
+par.k <- 5                         # number of session clusters, as in Moe (2003)
 par.ratios <- c(2, 5, 10, 20, 50)  # cost:gain ratios for the profit evaluation
 par.resample <- NULL               # no resampling of the training data
 

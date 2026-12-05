@@ -40,6 +40,9 @@ models <- list(
   },
   XGB = function(train, balanced = FALSE) {
     fit_xgb(train, cmp.test, balanced = balanced)$prob
+  },
+  SVM = function(train, balanced = FALSE) {
+    fit_svm(train, cmp.test, cost = best_cost_eng, balanced = balanced)$prob
   }
 )
 
