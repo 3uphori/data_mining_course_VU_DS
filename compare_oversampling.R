@@ -20,17 +20,10 @@ train.smote <- oversample(cmp.train, method = "smote")
 set.seed(par.yyyy)
 train.smoteenn <- oversample(cmp.train, method = "smoteenn")
 
-fit_logistic <- function(train, balanced = FALSE) {
-  ratio <- sum(train$Revenue == "FALSE") / sum(train$Revenue == "TRUE")
-  case_weights <- if (balanced) ifelse(train$Revenue == "TRUE", ratio, 1)
-  fit <- glm(Revenue ~ ., data = train, family = quasibinomial(),
-             weights = case_weights)
-  predict(fit, newdata = cmp.test, type = "response")
-}
-
-
 models <- list(
-  Logistic = fit_logistic,
+  Logistic = function(train, balanced = FALSE) {
+    fit_lr(train, cmp.test, balanced = balanced)$prob
+  },
   Tree = function(train, balanced = FALSE) {
     set.seed(par.yyyy)  # fixes the cross-validation folds of the pruning
     fit_tree(train, cmp.test, balanced = balanced)$prob

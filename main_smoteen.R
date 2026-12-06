@@ -20,6 +20,9 @@ par.rare <- 0.01                   # share of sessions below which a category le
 par.xgb.rounds <- 1000             # boosting rounds for XGBoost
 par.k <- 5                         # number of session clusters, as in Moe (2003)
 par.ratios <- c(2, 5, 10, 20, 50)  # cost:gain ratios for the profit evaluation
+
+# Two features are dropped from Baseline Model
+par.lr.drop <- c("BounceRates", "Informational_Duration")
 par.resample <- function(train) {  # SMOTEENN on every training set (oversampling.R)
   set.seed(par.yyyy)
   oversample(train, method = "smoteenn")

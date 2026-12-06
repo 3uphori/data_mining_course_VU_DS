@@ -302,9 +302,18 @@ fit_xgb_tuned <- function(train, test, nrounds = par.xgb.rounds,
 }
 
 # Logistic regression with the same interface as the fit_* functions.
-fit_lr <- function(train, test) {
+# Columns in par.lr.drop (and their _Log1p versions) are left out; the caller's
+# train is not changed. balanced = TRUE: purchases weighted by n_neg/n_pos.
+fit_lr <- function(train, test, balanced = FALSE) {
+  lr_drop <- if (exists("par.lr.drop")) par.lr.drop else character(0)
+  drop <- intersect(names(train), c(lr_drop, paste0(lr_drop, "_Log1p")))
+  train <- train[, !..drop]
   used <- resample_train(train)
-  fit <- glm(Revenue ~ ., data = used, family = binomial())
+  w <- if (balanced) ifelse(used$Revenue == "TRUE",
+                            sum(used$Revenue == "FALSE") / sum(used$Revenue == "TRUE"), 1)
+  # quasibinomial when weighted: same fit, no warning about non-integer weights
+  fit <- glm(Revenue ~ ., data = used, weights = w,
+             family = if (balanced) quasibinomial() else binomial())
   prob <- as.numeric(predict(fit, newdata = test, type = "response"))
   list(fit = fit, prob = correct_prior(prob, train, used))
 }
