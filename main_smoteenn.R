@@ -62,7 +62,9 @@ source("data_cleaning.R")
 source("feature_engineering.R")
 
 # Exploratory Data Analysis ---------------------
-# Skipped: resampling does not change the EDA, see main.R
+# Skipped, except the rare-level binning from eda.R, which changes dt
+fct_cols <- names(dt)[sapply(dt, is.factor)]
+dt[, (fct_cols) := lapply(.SD, bin_rare, threshold = par.rare), .SDcols = fct_cols]
 
 # Model Setup -----------------------------------
 # Original columns only
