@@ -24,6 +24,9 @@ models <- list(
   Logistic = function(train, balanced = FALSE) {
     fit_lr(train, cmp.test, balanced = balanced)$prob
   },
+  SVM = function(train, balanced = FALSE) {
+    fit_svm(train, cmp.test, cost = best_cost_eng, balanced = balanced)$prob
+  },
   Tree = function(train, balanced = FALSE) {
     set.seed(par.yyyy)  # fixes the cross-validation folds of the pruning
     fit_tree(train, cmp.test, balanced = balanced)$prob
@@ -33,9 +36,6 @@ models <- list(
   },
   XGB = function(train, balanced = FALSE) {
     fit_xgb(train, cmp.test, balanced = balanced)$prob
-  },
-  SVM = function(train, balanced = FALSE) {
-    fit_svm(train, cmp.test, cost = best_cost_eng, balanced = balanced)$prob
   }
 )
 
