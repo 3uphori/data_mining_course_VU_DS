@@ -147,7 +147,7 @@ make_split <- function(dt, cols, idx) {
 }
 
 # Resampling of the training data -------------------
-# par.resample is NULL in main.R, SMOTEENN in main_smoteen.R. Every fit_* trains
+# par.resample is NULL in main.R, SMOTEENN in main_smoteenn.R. Every fit_* trains
 # on resample_train(train), so the F1 threshold folds resample inside each fold.
 resample_train <- function(train) {
   if (!exists("par.resample") || is.null(par.resample)) return(train)
